@@ -33,13 +33,22 @@ export class Hands {
       minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
     });
     try { this.lm = await HandLandmarker.createFromOptions(fileset, opts('GPU')); }
-    catch { this.lm = await HandLandmarker.createFromOptions(fileset, opts('CPU')); }
+    catch { this.lm = await HandLandmarker.createFromOptions(fileset, opts('CPU')); this.cpu = true; }
+    this._errs = 0;
+    this._toCPU = async () => { // some browsers create the GPU model fine but fail on every frame
+      this.cpu = true; const old = this.lm; this.lm = null;
+      try { old?.close?.(); } catch {}
+      this.lm = await HandLandmarker.createFromOptions(fileset, opts('CPU'));
+    };
     this.ready = true;
     this.overlay.width = this.video.videoWidth || 640;
     this.overlay.height = this.video.videoHeight || 480;
     const loop = () => {
       requestAnimationFrame(loop); // schedule first so one bad frame never kills the loop
-      try { this._tick(); } catch (e) { console.warn(e); }
+      try { this._tick(); this._errs = 0; } catch (e) {
+        console.warn(e);
+        if (++this._errs > 15 && !this.cpu) { this._errs = 0; this._toCPU(); }
+      }
     };
     loop();
   }

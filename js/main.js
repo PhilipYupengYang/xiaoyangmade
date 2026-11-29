@@ -12,6 +12,7 @@ const isMobile = Math.min(innerWidth, innerHeight) < 600 || /Android|iPhone|iPad
 const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
 const AUTO = params.has('auto');
 const DEBUG = params.has('debug');
+const HAND = params.has('hand');
 if (AUTO || params.has('clean')) document.body.classList.add('clean');
 if (params.has('code')) document.body.classList.add('show-code');
 
@@ -69,7 +70,7 @@ function fit() {
   const z = Math.max(24 / (2 * tan), (portrait ? 17.5 : 19) / (2 * tan * aspect));
   visH = 2 * z * tan; visW = visH * aspect;
   const ty = portrait ? 1 - visH * 0.12 : 0.4;
-  const tx = portrait ? 0 : visW * 0.05;
+  const tx = 0;
   camera.position.set(tx, ty + 2.6, z);
   lookAt.set(tx, ty, 0);
   camera.lookAt(lookAt);
@@ -223,13 +224,13 @@ function setName() {
   }
 }
 const SHAPES = { tree: setTree, dust: setDust, scatter: setScatter, heart: setHeart, name: setName };
-let shape = 'dust', shapeT = 0;
+let shape = 'dust', shapeT = 0, building = false;
 function setShape(s, build = false) {
   if (!SHAPES[s]) return;
-  shape = s; shapeT = clock;
+  shape = s; shapeT = clock; building = build;
   SHAPES[s]();
   for (let i = 0; i < N; i++) {
-    delay[i] = build ? (role[i] === 3 ? rand() * 0.6 : role[i] === 2 ? 2.6 + rand() * 0.3 : role[i] === 1 ? 1.6 + ribU[i] * 1.4 : Math.max(0, (tgt[i * 3 + 1] - Y0) / H) * 2.2 + rand() * 0.35)
+    delay[i] = build ? (role[i] === 3 ? rand() * 2.5 : role[i] === 2 ? 12 + rand() * 0.8 : role[i] === 1 ? 8.5 + ribU[i] * 3.5 : 1 + Math.max(0, (tgt[i * 3 + 1] - Y0) / H) * 8.5 + rand() * 1.4)
       : rand() * (s === 'scatter' ? 0.15 : 0.45);
   }
   updateBar();
@@ -312,32 +313,53 @@ function hl(line) {
     .replace(/\b([a-zA-Z]+)(?=\()/g, '<span class="f">$1</span>');
   return h + (cm ? `<span class="c">${esc(cm)}</span>` : '');
 }
+// The panel streams this page's REAL source code (fetched from js/main.js + js/hands.js), fast, like a terminal.
 const nameInCode = TO || '你';
-const CODE = [
-  `// christmas.js — for ${nameInCode}`,
+let CODE = [
+  `// christmas.js — 一棵送给 ${nameInCode} 的圣诞树`,
   `const tree = new Tree({ stars: ${N} });`,
   `await dust.gather();        // 星尘聚成树`,
   `tree.wrap(light.spiral(5)); // 缠上光带`,
-  `tree.top = star();`,
+];
+const CODE_END = [
   ``,
   `on('张开手', () => tree.scatter());`,
   `on('握拳',   () => tree.gather());`,
   `on('比心',   () => heart('${nameInCode}'));`,
-  ``,
-  `write('TO ${nameInCode}');`,
+  `write('TO ${nameInCode}');  // 🎄 done`,
 ];
-let codeChars = 0, codeOn = false;
-const codeTotal = CODE.join('\n').length;
-function renderCode() {
-  let left = Math.floor(codeChars), html = '';
-  for (let i = 0; i < CODE.length && left >= 0; i++) {
-    const part = CODE[i].slice(0, left);
-    html += `<span class="ln">${i + 1}</span>${hl(part)}`;
-    left -= CODE[i].length + 1;
-    if (left >= 0 && i < CODE.length - 1) html += '\n';
-  }
-  $('codeBody').innerHTML = html + '<span class="cursor"></span>';
+const codeReady = Promise.all(['js/main.js', 'js/hands.js'].map((u) => fetch(u).then((r) => (r.ok ? r.text() : '')).catch(() => '')))
+  .then(([a, b]) => {
+    const body = (a + '\n' + b).split('\n').filter((l) => !/^\s*$/.test(l) || Math.random() < 0.3).map((l) => l.replace(/\t/g, '  ').slice(0, 90));
+    CODE = CODE.concat(body.length > 20 ? body : [], CODE_END);
+  }).finally(() => { codeLoaded = true; });
+let codeLoaded = false, codeOn = false, codeLine = 0, codeCol = 0, codeBudget = 0, codeDone = false, curEl = null;
+const CODE_KEEP = 60;
+function newCodeLine() {
+  const el = document.createElement('div');
+  el.className = 'cl';
+  $('codeBody').appendChild(el);
+  while ($('codeBody').children.length > CODE_KEEP) $('codeBody').firstChild.remove();
+  return el;
 }
+function codeTick(dt) {
+  if (!codeOn || codeDone) return;
+  // speed: quick burst while the tree forms, then a steady fast stream
+  codeBudget += dt * (clock - shapeT < 14 ? 520 : 380);
+  while (codeBudget > 0 && !codeDone) {
+    if (!curEl) { curEl = newCodeLine(); codeCol = 0; }
+    if (codeLine >= CODE.length) { codeBudget = 0; return; }
+    const line = CODE[codeLine] ?? '';
+    const take = Math.min(line.length - codeCol, Math.ceil(codeBudget));
+    codeCol += take; codeBudget -= Math.max(take, 1);
+    curEl.innerHTML = `<span class="ln">${codeLine + 1}</span>${hl(line.slice(0, codeCol))}`;
+    if (codeCol >= line.length) {
+      codeLine++; curEl = null;
+      if (codeLine >= CODE.length) { if (codeLoaded) codeDone = true; else { codeLine = CODE.length; codeBudget = 0; return; } }
+    }
+  }
+}
+function renderCode() { $('codeBody').innerHTML = ''; }
 
 // ---------- greeting + letter ----------
 function showGreeting() {
@@ -393,8 +415,10 @@ addEventListener('pointerup', (e) => {
 
 // ---------- hands ----------
 let hands = null, lastPose = '';
-const POSE_LABEL = { open: '✋ 张开 → 散开', fist: '✊ 握拳 → 聚成树', pinch: '🤏 捏合 → TA 的名字', heart: '🫶 比心 → 爱心', mid: '✋ 张开手掌 / ✊ 握拳 / 🤏 捏合 / 🫶 双手比心', none: '把手举到镜头前' };
+const POSE_LABEL = { open: '✋ 张开 → 散开', fist: '✊ 握拳 → 聚成树', pinch: '🤏 捏合 → TA 的名字', heart: '🫶 比心 → 爱心', mid: '✋ 张开手掌 / ✊ 握拳 / 🤏 捏合 / 🫶 双手比心', none: '把手举到镜头前（离镜头半米左右）' };
+$('handCta').addEventListener('click', () => startHands());
 async function startHands() {
+  $('handCta').classList.add('hidden');
   if (hands) { hands.stop(); hands = null; $('cam').classList.add('hidden'); updateBar(); return; }
   if (isWeChat) toast('微信里摄像头可能打不开：点右上角 ··· 选「在浏览器打开」再试。点屏幕一样能玩～', 4200);
   if (!navigator.mediaDevices?.getUserMedia) { toast('这个浏览器打不开摄像头，点屏幕一样能玩～'); return; }
@@ -405,6 +429,7 @@ async function startHands() {
     hands = h; updateBar();
     await h.start();
     $('camLabel').textContent = POSE_LABEL.none;
+    hint('✋ 张开手 = 散开　✊ 握拳 = 聚拢　🤏 捏合 = 名字　🫶 双手比心 = 爱心'); $('hint').style.opacity = '1';
   } catch (err) {
     console.warn(err); hands = null; $('cam').classList.add('hidden'); updateBar();
     toast('摄像头没打开（可能没给权限）。点屏幕一样能玩～');
@@ -463,12 +488,12 @@ function begin() {
   $('gate').classList.add('hidden');
   setShape('tree', true);
   codeOn = true;
-  at(3.0, showGreeting);
-  if (TO || AUTO) at(4.4, startLetter);
+  at(13.5, showGreeting);
+  if (TO || AUTO) at(15, startLetter);
   if (!makerOpen) {
-    at(6.5, () => { $('bar').classList.remove('hidden'); $('credit2').classList.remove('hidden'); updateBar();
+    at(16.5, () => { $('bar').classList.remove('hidden'); updateBar(); if (HAND || !isMobile) $('handCta').classList.remove('hidden');
       hint(isMobile ? '点一下屏幕让树散开，再点一下聚回来' : '点一下让树散开 · 拖动可以转 · 试试 ✋ 手势'); });
-    at(14, () => $('hint').style.opacity = '0.35');
+    at(26, () => $('hint').style.opacity = '0.35');
   }
   if (AUTO) {
     const loop = (b) => {
@@ -480,7 +505,7 @@ function begin() {
       at(b + 16, () => setShape('heart'));
       at(b + 20, () => { setShape('tree'); loop(7); });
     };
-    loop(10);
+    loop(24);
   }
 }
 
@@ -505,6 +530,10 @@ let last = performance.now(), slowT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(DEBUG ? 1 : 0.1, (now - last) / 1000); last = now;
+  step(dt);
+  render(dt);
+}
+function step(dt) {
   clock += dt; uniforms.uTime.value = clock;
   for (let i = timers.length - 1; i >= 0; i--) if (clock >= timers[i].t) { const f = timers[i].fn; timers.splice(i, 1); f(); }
 
@@ -513,7 +542,9 @@ function frame(now) {
   group.rotation.y = rotY;
   const cr = Math.cos(-rotY), sr = Math.sin(-rotY);
   const el = clock - shapeT;
-  const k = 1 - Math.exp(-dt * (shape === 'scatter' ? 3.2 : 2.6));
+  if (building && el > 16) building = false;
+  const k = 1 - Math.exp(-dt * (shape === 'scatter' ? 3.2 : building ? 1.5 : 2.6));
+  const sw = shape === 'tree' ? (building ? 1.1 : 0.6) : 0; // swirl: particles spiral in instead of flying straight
   const flow = shape === 'tree';
   const tmp = [0, 0, 0];
   for (let i = 0; i < N; i++) {
@@ -524,7 +555,8 @@ function frame(now) {
       ribbonPoint((ribU[i] + clock * 0.022) % 1, tmp, 0); tx = tmp[0]; ty = tmp[1]; tz = tmp[2];
     } else { tx = tgt[o]; ty = tgt[o + 1]; tz = tgt[o + 2]; }
     if (bb[i]) { const x = tx * cr + tz * sr, z = -tx * sr + tz * cr; tx = x; tz = z; }
-    pos[o] += (tx - pos[o]) * k; pos[o + 1] += (ty - pos[o + 1]) * k; pos[o + 2] += (tz - pos[o + 2]) * k;
+    const dx = tx - pos[o], dz = tz - pos[o + 2];
+    pos[o] += (dx - dz * sw) * k; pos[o + 1] += (ty - pos[o + 1]) * k * (building ? 0.8 : 1); pos[o + 2] += (dz + dx * sw) * k;
   }
   geo.attributes.position.needsUpdate = true;
   if (colorT > 0) {
@@ -538,12 +570,14 @@ function frame(now) {
   }
   snowGeo.attributes.position.needsUpdate = true;
 
-  if (codeOn && codeChars < codeTotal) { codeChars += dt * 34; renderCode(); }
+  codeTick(dt);
   if (letterOn && letterChars < letterText.length) {
     letterChars += dt * 7;
     $('letter').textContent = letterText.slice(0, Math.floor(letterChars));
   }
 
+}
+function render(dt) {
   // keep phones smooth: drop resolution, then bloom
   if (!DEBUG && !document.hidden) slowT = dt > 0.045 ? slowT + dt : Math.max(0, slowT - dt * 0.5);
   if (slowT > 3) {
@@ -553,5 +587,7 @@ function frame(now) {
   }
   if (useBloom) composer.render(); else renderer.render(scene, camera);
 }
+// test-only: ?t=12 fast-forwards the animation 12 s (for checking frames / thumbnails)
+if (params.get('t')) codeReady.then(() => { if (!started) begin(); const T = +params.get('t'); for (let x = 0; x < T * 30; x++) step(1 / 30); });
 requestAnimationFrame(frame);
 window.__tree = { setShape, applyTheme, get shape() { return shape; } };
