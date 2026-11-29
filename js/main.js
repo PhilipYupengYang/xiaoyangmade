@@ -1,0 +1,557 @@
+// 粒子圣诞树 —— 小阳从零学AI 第10期
+// 星尘聚成树 → 光带缠绕 → 写上 TA 的名字。手势（张开散开 / 握拳聚拢 / 捏合出名字 / 比心出爱心）或点屏幕都能玩。
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const isMobile = Math.min(innerWidth, innerHeight) < 600 || /Android|iPhone|iPad/i.test(navigator.userAgent);
+const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
+const AUTO = params.has('auto');
+const DEBUG = params.has('debug');
+if (AUTO || params.has('clean')) document.body.classList.add('clean');
+if (params.has('code')) document.body.classList.add('show-code');
+
+// ---------- gift data from the link ----------
+const enc = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))))
+  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const dec = (s) => JSON.parse(new TextDecoder().decode(
+  Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))));
+let gift = null;
+try { if (params.get('g')) gift = dec(params.get('g')); } catch { gift = null; }
+if (!gift && params.get('to')) gift = { t: params.get('to'), m: params.get('msg') || '', f: params.get('from') || '', c: params.get('c') };
+const clip = (s, n) => String(s || '').trim().slice(0, n);
+const TO = gift ? clip(gift.t, 8) : '';
+const FROM = gift ? clip(gift.f, 8) : '';
+const MSG = gift ? clip(gift.m, 80) : '';
+const DEFAULT_MSG = '圣诞快乐！\n愿这个冬天，\n好运和你撞个满怀。';
+
+// ---------- themes ----------
+const THEMES = {
+  ice:   { name: '冰蓝', dot: '#bcd8ff', glow: 'rgba(170,205,255,.9)', body: [0.62, 0.8, 1.0], body2: [1, 1, 1], ribbon: [1, 1, 1], star: [1, 0.95, 0.82],
+           orn: [[1, 0.8, 0.45], [1, 0.5, 0.65], [0.7, 0.85, 1]], aurora: [[0.15, 1.0, 0.55], [0.55, 0.3, 1.0]] },
+  pink:  { name: '樱粉', dot: '#ff9cc4', glow: 'rgba(255,150,200,.9)', body: [1, 0.5, 0.72], body2: [1, 0.86, 0.93], ribbon: [1, 0.93, 0.97], star: [1, 0.45, 0.65],
+           orn: [[1, 1, 1], [1, 0.75, 0.45], [0.85, 0.55, 1]], aurora: [[1, 0.3, 0.6], [0.5, 0.3, 1]] },
+  gold:  { name: '暖金', dot: '#ffc861', glow: 'rgba(255,200,120,.9)', body: [1, 0.66, 0.25], body2: [1, 0.9, 0.62], ribbon: [1, 0.97, 0.86], star: [1, 1, 0.92],
+           orn: [[1, 0.28, 0.22], [1, 1, 1], [1, 0.55, 0.2]], aurora: [[1, 0.5, 0.15], [0.7, 0.2, 0.45]] },
+  green: { name: '经典绿', dot: '#5cf08a', glow: 'rgba(140,255,180,.9)', body: [0.2, 0.9, 0.45], body2: [0.65, 1, 0.75], ribbon: [1, 0.86, 0.45], star: [1, 0.85, 0.3],
+           orn: [[1, 0.22, 0.22], [1, 0.85, 0.3], [0.4, 0.6, 1]], aurora: [[0.2, 1, 0.5], [0.2, 0.5, 1]] },
+};
+const THEME_KEYS = Object.keys(THEMES);
+let themeKey = THEMES[gift?.c] ? gift.c : (THEMES[params.get('c')] ? params.get('c') : 'ice');
+
+// ---------- renderer ----------
+const canvas = $('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+let pr = Math.min(devicePixelRatio, isMobile ? 1.75 : 2);
+renderer.setPixelRatio(pr);
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x03040a, 1);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 400);
+const lookAt = new THREE.Vector3();
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.0, 0.38, 0.32);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+let useBloom = true;
+
+// tree geometry
+const Y0 = -7, H = 16, R = 6.2;
+let visW = 20, visH = 24;
+function fit() {
+  const w = innerWidth, h = innerHeight, aspect = w / h, tan = Math.tan(THREE.MathUtils.degToRad(22.5));
+  const portrait = aspect < 0.8;
+  const z = Math.max(24 / (2 * tan), (portrait ? 17.5 : 19) / (2 * tan * aspect));
+  visH = 2 * z * tan; visW = visH * aspect;
+  const ty = portrait ? 1 - visH * 0.12 : 0.4;
+  const tx = portrait ? 0 : visW * 0.05;
+  camera.position.set(tx, ty + 2.6, z);
+  lookAt.set(tx, ty, 0);
+  camera.lookAt(lookAt);
+  camera.aspect = aspect; camera.updateProjectionMatrix();
+  renderer.setSize(w, h); composer.setSize(w, h); bloom.setSize(w, h);
+  uniforms.uScale.value = h * 0.085;
+}
+
+// ---------- particle shader ----------
+const uniforms = { uTime: { value: 0 }, uPR: { value: pr }, uScale: { value: 80 } };
+const pMat = new THREE.ShaderMaterial({
+  uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: `
+    attribute vec3 color; attribute float aSize; attribute float aPhase;
+    uniform float uTime, uPR, uScale; varying vec3 vColor; varying float vA;
+    void main() {
+      vec3 p = position + 0.04 * vec3(sin(uTime * 1.3 + aPhase * 7.0), cos(uTime * 1.1 + aPhase * 5.0), sin(uTime * 0.9 + aPhase * 3.0));
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      float tw = 0.65 + 0.35 * sin(uTime * (1.5 + aPhase * 2.5) + aPhase * 40.0);
+      vA = tw; vColor = color;
+      gl_PointSize = aSize * uScale * uPR * (0.85 + 0.3 * tw) / -mv.z;
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    varying vec3 vColor; varying float vA;
+    void main() {
+      float d = length(gl_PointCoord - 0.5);
+      float a = smoothstep(0.5, 0.0, d); a = a * a;
+      gl_FragColor = vec4(vColor, a * vA);
+    }`,
+});
+
+// ---------- tree particles ----------
+const N = isMobile ? 9000 : 15000;
+const pos = new Float32Array(N * 3), tgt = new Float32Array(N * 3), col = new Float32Array(N * 3), colT = new Float32Array(N * 3);
+const size = new Float32Array(N), phase = new Float32Array(N), delay = new Float32Array(N);
+const role = new Uint8Array(N), bb = new Uint8Array(N), rnd = new Float32Array(N), ribU = new Float32Array(N), ornK = new Uint8Array(N);
+// roles: 0 body, 1 ribbon, 2 star, 3 ground rings, 4 ornament
+const cut = [0.62, 0.67, 0.80, 0.84, 1.0]; // body | orn | ribbon | star | rings
+for (let i = 0; i < N; i++) {
+  const f = i / N;
+  role[i] = f < cut[0] ? 0 : f < cut[1] ? 4 : f < cut[2] ? 1 : f < cut[3] ? 2 : 3;
+  rnd[i] = Math.random(); phase[i] = Math.random(); ribU[i] = Math.random(); ornK[i] = (Math.random() * 3) | 0;
+  size[i] = role[i] === 4 ? 2.6 + Math.random() : role[i] === 2 ? 1.5 : role[i] === 1 ? 1.25 : role[i] === 3 ? 0.8 + Math.random() * 0.5 : 0.95 + Math.random() * 0.95;
+}
+const geo = new THREE.BufferGeometry();
+geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+geo.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
+geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+const points = new THREE.Points(geo, pMat);
+points.frustumCulled = false;
+const group = new THREE.Group();
+group.add(points);
+scene.add(group);
+
+// ---------- shapes ----------
+const rand = Math.random;
+function ribbonPoint(u, out, o) {
+  const turns = 5.5, y = Y0 + 0.3 + u * (H - 1.4), t = (y - Y0) / H;
+  const r = R * (1 - t) * 1.06 + 0.35, a = u * turns * Math.PI * 2;
+  out[o] = Math.cos(a) * r; out[o + 1] = y; out[o + 2] = Math.sin(a) * r;
+}
+function starPoint(out, o) {
+  const a = rand() * Math.PI * 2, k = 5, seg = (a / (Math.PI * 2)) * k * 2;
+  const s = seg % 1, odd = Math.floor(seg) % 2;
+  const ro = 1.0, ri = 0.42, edge = odd ? ri + (ro - ri) * s : ro - (ro - ri) * s;
+  const r = edge * Math.sqrt(rand());
+  out[o] = Math.sin(a) * r; out[o + 1] = Y0 + H + 0.7 + Math.cos(a) * r; out[o + 2] = (rand() - 0.5) * 0.15;
+}
+function setTree() {
+  for (let i = 0; i < N; i++) {
+    const o = i * 3, rl = role[i];
+    bb[i] = rl === 2 ? 1 : 0;
+    if (rl === 0 || rl === 4) {
+      const t = 1 - Math.sqrt(rand());
+      const tiers = 7, fr = (t * tiers) % 1;
+      const rmax = R * (1 - t) * (0.72 + 0.36 * fr);
+      const r = rl === 4 ? rmax * 0.97 : rmax * Math.pow(rand(), 0.35);
+      const a = rand() * Math.PI * 2;
+      tgt[o] = Math.cos(a) * r; tgt[o + 1] = Y0 + t * H + (rand() - 0.5) * 0.25; tgt[o + 2] = Math.sin(a) * r;
+    } else if (rl === 1) {
+      ribbonPoint(ribU[i], tgt, o);
+    } else if (rl === 2) {
+      starPoint(tgt, o);
+    } else {
+      const band = (rand() * 3) | 0, r = [7.0, 8.7, 10.4][band] + (rand() - 0.5) * (0.5 + band * 0.35), a = rand() * Math.PI * 2;
+      tgt[o] = Math.cos(a) * r; tgt[o + 1] = Y0 - 0.3 + (rand() - 0.5) * 0.15; tgt[o + 2] = Math.sin(a) * r;
+    }
+  }
+}
+function setDust() {
+  for (let i = 0; i < N; i++) {
+    const o = i * 3, a = rand() * Math.PI * 2, r = 1.5 + Math.pow(rand(), 0.7) * 11.5;
+    tgt[o] = Math.cos(a) * r; tgt[o + 1] = Y0 - 0.2 + (rand() - 0.5) * (1.4 - r * 0.07); tgt[o + 2] = Math.sin(a) * r; bb[i] = 0;
+  }
+}
+function setScatter() {
+  for (let i = 0; i < N; i++) {
+    const o = i * 3, u = rand() * 2 - 1, a = rand() * Math.PI * 2, s = Math.sqrt(1 - u * u), r = 9 + Math.pow(rand(), 0.6) * 22;
+    tgt[o] = s * Math.cos(a) * r; tgt[o + 1] = 1 + u * r * 0.65; tgt[o + 2] = s * Math.sin(a) * r * 0.8; bb[i] = 0;
+  }
+}
+function setHeart() {
+  const sc = Math.min(0.5, visW * 0.8 / 34);
+  for (let i = 0; i < N; i++) {
+    const o = i * 3;
+    if (i < N * 0.86) {
+      const t = rand() * Math.PI * 2, s = Math.pow(rand(), 0.4);
+      const x = 16 * Math.pow(Math.sin(t), 3), y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+      tgt[o] = x * s * sc; tgt[o + 1] = 1.5 + y * s * sc; tgt[o + 2] = (rand() - 0.5) * (1 - s) * 4;
+    } else {
+      const a = rand() * Math.PI * 2, r = 11 + rand() * 6;
+      tgt[o] = Math.cos(a) * r; tgt[o + 1] = 1.5 + Math.sin(a) * r * 0.8; tgt[o + 2] = (rand() - 0.5) * 3;
+    }
+    bb[i] = 1;
+  }
+}
+function textSamples(text) {
+  const W = 1200, Hh = 420, c = document.createElement('canvas');
+  c.width = W; c.height = Hh;
+  const g = c.getContext('2d');
+  let fs = 300;
+  const font = (s) => `bold ${s}px -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
+  g.font = font(fs);
+  const w = g.measureText(text).width;
+  if (w > W * 0.92) fs = Math.floor(fs * W * 0.92 / w);
+  g.font = font(fs); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, W / 2, Hh / 2);
+  const data = g.getImageData(0, 0, W, Hh).data, pts = [];
+  for (let y = 0; y < Hh; y += 3) for (let x = 0; x < W; x += 3) if (data[(y * W + x) * 4 + 3] > 128) pts.push(x, y);
+  return { pts, W, Hh, fs };
+}
+function setName() {
+  const text = TO || 'Merry Xmas';
+  const { pts, W, Hh } = textSamples(text);
+  const n = pts.length / 2;
+  const worldW = Math.min(20, visW * 0.86), sc = worldW / W;
+  for (let i = 0; i < N; i++) {
+    const o = i * 3;
+    if (n && i < N * 0.85) {
+      const k = ((rand() * n) | 0) * 2;
+      tgt[o] = (pts[k] - W / 2) * sc + (rand() - 0.5) * 0.08;
+      tgt[o + 1] = 2 + (Hh / 2 - pts[k + 1]) * sc + (rand() - 0.5) * 0.08;
+      tgt[o + 2] = (rand() - 0.5) * 0.5;
+    } else {
+      const a = rand() * Math.PI * 2, r = worldW * 0.55 + rand() * 6;
+      tgt[o] = Math.cos(a) * r; tgt[o + 1] = 2 + Math.sin(a) * r * 0.45; tgt[o + 2] = (rand() - 0.5) * 4;
+    }
+    bb[i] = 1;
+  }
+}
+const SHAPES = { tree: setTree, dust: setDust, scatter: setScatter, heart: setHeart, name: setName };
+let shape = 'dust', shapeT = 0;
+function setShape(s, build = false) {
+  if (!SHAPES[s]) return;
+  shape = s; shapeT = clock;
+  SHAPES[s]();
+  for (let i = 0; i < N; i++) {
+    delay[i] = build ? (role[i] === 3 ? rand() * 0.6 : role[i] === 2 ? 2.6 + rand() * 0.3 : role[i] === 1 ? 1.6 + ribU[i] * 1.4 : Math.max(0, (tgt[i * 3 + 1] - Y0) / H) * 2.2 + rand() * 0.35)
+      : rand() * (s === 'scatter' ? 0.15 : 0.45);
+  }
+  updateBar();
+}
+
+// ---------- colours ----------
+function applyTheme(key, instant = false) {
+  themeKey = key;
+  const th = THEMES[key];
+  for (let i = 0; i < N; i++) {
+    const o = i * 3, rl = role[i];
+    let c, b = 1;
+    if (rl === 0) { const m = Math.pow(rnd[i], 4); c = th.body.map((v, j) => v + (th.body2[j] - v) * m); b = 0.62 + 0.38 * rnd[i]; }
+    else if (rl === 4) { c = th.orn[ornK[i]]; b = 1; }
+    else if (rl === 1) { c = th.ribbon; b = 0.95; }
+    else if (rl === 2) { c = th.star; b = 1; }
+    else { c = th.body.map((v, j) => v * 0.6 + th.body2[j] * 0.4); b = 0.35 + 0.4 * rnd[i]; }
+    colT[o] = c[0] * b; colT[o + 1] = c[1] * b; colT[o + 2] = c[2] * b;
+  }
+  if (instant) col.set(colT);
+  colorT = 1.4;
+  aurU.c1.value.setRGB(...th.aurora[0]); aurU.c2.value.setRGB(...th.aurora[1]);
+  document.documentElement.style.setProperty('--glow', th.glow);
+  document.querySelectorAll('#mThemes .chip').forEach((el) => el.classList.toggle('on', el.dataset.k === key));
+}
+let colorT = 0;
+
+// ---------- background: aurora, stars, snow ----------
+const aurU = { uTime: uniforms.uTime, c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() } };
+const aurora = new THREE.Mesh(new THREE.PlaneGeometry(340, 170), new THREE.ShaderMaterial({
+  uniforms: aurU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `
+    varying vec2 vUv; uniform float uTime; uniform vec3 c1, c2;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+      return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+    void main(){
+      vec2 uv = vUv; float t = uTime * 0.06; vec3 acc = vec3(0.0);
+      for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        float c = 0.66 + fi * 0.07 + 0.07 * sin(uv.x * 5.0 + t * 3.0 + fi * 2.1) + 0.05 * (n(vec2(uv.x * 3.0 + fi, t)) - 0.5);
+        float band = exp(-pow((uv.y - c) / (0.045 + 0.02 * fi), 2.0));
+        float streak = 0.55 + 0.45 * n(vec2(uv.x * 70.0 + fi * 9.0, t * 4.0));
+        float fade = smoothstep(0.0, 0.3, uv.x) * smoothstep(1.0, 0.7, uv.x) * (0.35 + 0.65 * n(vec2(uv.x * 2.0 - t, fi)));
+        acc += mix(c1, c2, clamp(uv.x * 1.3 - 0.15 + fi * 0.2, 0.0, 1.0)) * band * streak * fade;
+      }
+      gl_FragColor = vec4(acc * 0.11, 1.0);
+    }`,
+}));
+aurora.position.set(0, 0, -70);
+scene.add(aurora);
+
+function makeLayer(count, place, sizeFn, bright) {
+  const p = new Float32Array(count * 3), c = new Float32Array(count * 3), s = new Float32Array(count), ph = new Float32Array(count);
+  for (let i = 0; i < count; i++) { place(p, i * 3); const b = bright(); c[i * 3] = b; c[i * 3 + 1] = b; c[i * 3 + 2] = b * 1.05; s[i] = sizeFn(); ph[i] = rand(); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  g.setAttribute('aSize', new THREE.BufferAttribute(s, 1));
+  g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+  const m = new THREE.Points(g, pMat); m.frustumCulled = false; scene.add(m); return p;
+}
+makeLayer(1400, (p, o) => { const a = rand() * Math.PI * 2, y = rand() * 2 - 1, r = 90 + rand() * 40, s = Math.sqrt(1 - y * y);
+  p[o] = Math.cos(a) * s * r; p[o + 1] = Math.abs(y) * r * 0.8 - 10; p[o + 2] = -Math.abs(Math.sin(a) * s * r) - 20; },
+  () => 2 + rand() * 4, () => 0.25 + rand() * 0.5);
+const SNOW = isMobile ? 350 : 600;
+const snow = makeLayer(SNOW, (p, o) => { p[o] = (rand() - 0.5) * 50; p[o + 1] = -12 + rand() * 32; p[o + 2] = (rand() - 0.5) * 30; },
+  () => 0.9 + rand() * 1.1, () => 0.35 + rand() * 0.4);
+const snowGeo = scene.children[scene.children.length - 1].geometry;
+
+// ---------- code panel ----------
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+function hl(line) {
+  const ci = line.indexOf('//');
+  const code = ci >= 0 ? line.slice(0, ci) : line, cm = ci >= 0 ? line.slice(ci) : '';
+  let h = esc(code)
+    .replace(/(['`][^'`]*['`]?)/g, '<span class="s">$1</span>')
+    .replace(/\b(const|await|new|on)\b/g, '<span class="k">$1</span>')
+    .replace(/\b([a-zA-Z]+)(?=\()/g, '<span class="f">$1</span>');
+  return h + (cm ? `<span class="c">${esc(cm)}</span>` : '');
+}
+const nameInCode = TO || '你';
+const CODE = [
+  `// christmas.js — for ${nameInCode}`,
+  `const tree = new Tree({ stars: ${N} });`,
+  `await dust.gather();        // 星尘聚成树`,
+  `tree.wrap(light.spiral(5)); // 缠上光带`,
+  `tree.top = star();`,
+  ``,
+  `on('张开手', () => tree.scatter());`,
+  `on('握拳',   () => tree.gather());`,
+  `on('比心',   () => heart('${nameInCode}'));`,
+  ``,
+  `write('TO ${nameInCode}');`,
+];
+let codeChars = 0, codeOn = false;
+const codeTotal = CODE.join('\n').length;
+function renderCode() {
+  let left = Math.floor(codeChars), html = '';
+  for (let i = 0; i < CODE.length && left >= 0; i++) {
+    const part = CODE[i].slice(0, left);
+    html += `<span class="ln">${i + 1}</span>${hl(part)}`;
+    left -= CODE[i].length + 1;
+    if (left >= 0 && i < CODE.length - 1) html += '\n';
+  }
+  $('codeBody').innerHTML = html + '<span class="cursor"></span>';
+}
+
+// ---------- greeting + letter ----------
+function showGreeting() {
+  $('toLine').textContent = TO ? `TO  ${TO}` : '';
+  $('greet').classList.remove('hidden');
+  requestAnimationFrame(() => $('greet').classList.add('show'));
+}
+let letterText = '', letterChars = 0, letterOn = false;
+function startLetter() {
+  letterText = (MSG || DEFAULT_MSG) + (FROM ? `\n—— ${FROM}` : '');
+  $('letter').classList.remove('hidden');
+  document.body.classList.add('has-letter');
+  letterOn = true; letterChars = 0;
+}
+
+// ---------- UI ----------
+let toastTimer;
+function toast(msg, ms = 2600) {
+  const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
+}
+function hint(msg) { const h = $('hint'); h.textContent = msg; h.classList.remove('hidden'); }
+function updateBar() {
+  document.querySelectorAll('#bar button').forEach((b) => {
+    const a = b.dataset.act;
+    b.classList.toggle('on', (a === 'scatter' && shape === 'scatter') || (a === 'name' && shape === 'name') || (a === 'heart' && shape === 'heart') || (a === 'hand' && !!hands));
+  });
+  const sb = document.querySelector('#bar [data-act=scatter]');
+  if (sb) sb.textContent = shape === 'scatter' ? '🎄 聚拢' : '✨ 散开';
+}
+const nextTheme = () => applyTheme(THEME_KEYS[(THEME_KEYS.indexOf(themeKey) + 1) % THEME_KEYS.length]);
+const toggle = (s) => setShape(shape === s ? 'tree' : s);
+$('bar').addEventListener('click', (e) => {
+  const a = e.target.closest('button')?.dataset.act; if (!a) return;
+  if (a === 'theme') nextTheme();
+  else if (a === 'scatter') toggle('scatter');
+  else if (a === 'name') toggle('name');
+  else if (a === 'heart') toggle('heart');
+  else if (a === 'hand') startHands();
+  else if (a === 'make') location.href = location.pathname;
+});
+
+// drag to rotate, tap to scatter / gather
+let rotY = 0, spin = 0, drag = null;
+canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, x0: e.clientX, y0: e.clientY, t: performance.now() }; });
+addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x; drag.x = e.clientX; spin = dx * 0.006; rotY += spin; });
+addEventListener('pointerup', (e) => {
+  if (!drag) return;
+  const moved = Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0), dt = performance.now() - drag.t;
+  drag = null;
+  if (moved < 10 && dt < 350 && started && !makerOpen) toggle('scatter');
+});
+
+// ---------- hands ----------
+let hands = null, lastPose = '';
+const POSE_LABEL = { open: '✋ 张开 → 散开', fist: '✊ 握拳 → 聚成树', pinch: '🤏 捏合 → TA 的名字', heart: '🫶 比心 → 爱心', mid: '✋ 张开手掌 / ✊ 握拳 / 🤏 捏合 / 🫶 双手比心', none: '把手举到镜头前' };
+async function startHands() {
+  if (hands) { hands.stop(); hands = null; $('cam').classList.add('hidden'); updateBar(); return; }
+  if (isWeChat) toast('微信里摄像头可能打不开：点右上角 ··· 选「在浏览器打开」再试。点屏幕一样能玩～', 4200);
+  if (!navigator.mediaDevices?.getUserMedia) { toast('这个浏览器打不开摄像头，点屏幕一样能玩～'); return; }
+  $('cam').classList.remove('hidden'); $('camLabel').textContent = '正在打开摄像头…（第一次要加载几秒）';
+  try {
+    const { Hands } = await import('./hands.js');
+    const h = new Hands($('camVideo'), $('camOverlay'));
+    hands = h; updateBar();
+    await h.start();
+    $('camLabel').textContent = POSE_LABEL.none;
+  } catch (err) {
+    console.warn(err); hands = null; $('cam').classList.add('hidden'); updateBar();
+    toast('摄像头没打开（可能没给权限）。点屏幕一样能玩～');
+  }
+}
+function handTick(dt) {
+  if (!hands?.ready) return;
+  const s = hands.state;
+  const pose = s.heart ? 'heart' : s.present ? s.pose : 'none';
+  if (pose !== lastPose) {
+    lastPose = pose;
+    $('camLabel').textContent = POSE_LABEL[pose] || POSE_LABEL.mid;
+    if (pose === 'open' && shape !== 'scatter') setShape('scatter');
+    else if (pose === 'fist' && shape !== 'tree') setShape('tree');
+    else if (pose === 'pinch' && shape !== 'name') setShape('name');
+    else if (pose === 'heart' && shape !== 'heart') setShape('heart');
+  }
+  if (s.present) rotY += (s.x - 0.5) * dt * 3.2;
+}
+
+// ---------- maker ----------
+let makerOpen = false;
+function buildLink() {
+  const t = clip($('mTo').value, 8);
+  if (!t) { toast('先写上 TA 的名字～'); $('mTo').focus(); return null; }
+  const g = { t, c: themeKey };
+  const m = clip($('mMsg').value, 80), f = clip($('mFrom').value, 8);
+  if (m) g.m = m; if (f) g.f = f;
+  return `${location.origin}${location.pathname}?g=${enc(g)}`;
+}
+function openMaker() {
+  makerOpen = true;
+  $('maker').classList.remove('hidden');
+  const chips = $('mThemes');
+  chips.innerHTML = THEME_KEYS.map((k) => `<button class="chip" data-k="${k}"><i style="background:${THEMES[k].dot}"></i>${THEMES[k].name}</button>`).join('');
+  chips.addEventListener('click', (e) => { const k = e.target.closest('.chip')?.dataset.k; if (k) applyTheme(k); });
+  applyTheme(themeKey);
+  $('mPreview').onclick = () => { const l = buildLink(); if (l) location.href = l; };
+  $('mMake').onclick = () => {
+    const l = buildLink(); if (!l) return;
+    $('mLink').value = l; $('mOut').classList.remove('hidden');
+  };
+  $('mCopy').onclick = async () => {
+    const l = $('mLink').value;
+    try { await navigator.clipboard.writeText(l); } catch { $('mLink').select(); document.execCommand('copy'); }
+    toast('已复制！去微信粘贴发给 TA 吧 🎄');
+  };
+}
+
+// ---------- flow ----------
+let clock = 0, started = false;
+const timers = [];
+const at = (sec, fn) => timers.push({ t: clock + sec, fn });
+function begin() {
+  if (started) return; started = true;
+  $('gate').classList.add('hidden');
+  setShape('tree', true);
+  codeOn = true;
+  at(3.0, showGreeting);
+  if (TO || AUTO) at(4.4, startLetter);
+  if (!makerOpen) {
+    at(6.5, () => { $('bar').classList.remove('hidden'); $('credit2').classList.remove('hidden'); updateBar();
+      hint(isMobile ? '点一下屏幕让树散开，再点一下聚回来' : '点一下让树散开 · 拖动可以转 · 试试 ✋ 手势'); });
+    at(14, () => $('hint').style.opacity = '0.35');
+  }
+  if (AUTO) {
+    const loop = (b) => {
+      at(b, () => setShape('scatter'));
+      at(b + 2.5, () => setShape('tree'));
+      at(b + 6, () => setShape('name'));
+      at(b + 10, () => setShape('tree'));
+      at(b + 13, () => nextTheme());
+      at(b + 16, () => setShape('heart'));
+      at(b + 20, () => { setShape('tree'); loop(7); });
+    };
+    loop(10);
+  }
+}
+
+setDust();
+pos.set(tgt);
+applyTheme(themeKey, true);
+fit();
+renderCode();
+if (AUTO) begin();
+else if (gift && TO) {
+  $('gateText').textContent = FROM ? `${FROM} 给你种了一棵圣诞树` : '有人给你种了一棵圣诞树';
+  $('gate').classList.remove('hidden');
+  $('gateBtn').onclick = begin;
+} else {
+  openMaker();
+  begin();
+}
+addEventListener('resize', () => { fit(); if (shape === 'name' || shape === 'heart') setShape(shape); });
+
+// ---------- loop ----------
+let last = performance.now(), slowT = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(DEBUG ? 1 : 0.1, (now - last) / 1000); last = now;
+  clock += dt; uniforms.uTime.value = clock;
+  for (let i = timers.length - 1; i >= 0; i--) if (clock >= timers[i].t) { const f = timers[i].fn; timers.splice(i, 1); f(); }
+
+  handTick(dt);
+  if (!drag) { spin *= 0.94; rotY += dt * 0.22 + spin * 0.5; }
+  group.rotation.y = rotY;
+  const cr = Math.cos(-rotY), sr = Math.sin(-rotY);
+  const el = clock - shapeT;
+  const k = 1 - Math.exp(-dt * (shape === 'scatter' ? 3.2 : 2.6));
+  const flow = shape === 'tree';
+  const tmp = [0, 0, 0];
+  for (let i = 0; i < N; i++) {
+    if (el < delay[i]) continue;
+    const o = i * 3;
+    let tx, ty, tz;
+    if (flow && role[i] === 1) {
+      ribbonPoint((ribU[i] + clock * 0.022) % 1, tmp, 0); tx = tmp[0]; ty = tmp[1]; tz = tmp[2];
+    } else { tx = tgt[o]; ty = tgt[o + 1]; tz = tgt[o + 2]; }
+    if (bb[i]) { const x = tx * cr + tz * sr, z = -tx * sr + tz * cr; tx = x; tz = z; }
+    pos[o] += (tx - pos[o]) * k; pos[o + 1] += (ty - pos[o + 1]) * k; pos[o + 2] += (tz - pos[o + 2]) * k;
+  }
+  geo.attributes.position.needsUpdate = true;
+  if (colorT > 0) {
+    colorT -= dt; const kc = 1 - Math.exp(-dt * 4);
+    for (let j = 0; j < N * 3; j++) col[j] += (colT[j] - col[j]) * kc;
+    geo.attributes.color.needsUpdate = true;
+  }
+  for (let i = 0; i < SNOW; i++) {
+    const o = i * 3; snow[o + 1] -= dt * (0.6 + (i % 7) * 0.12); snow[o] += Math.sin(clock * 0.6 + i) * dt * 0.15;
+    if (snow[o + 1] < -12) snow[o + 1] = 20;
+  }
+  snowGeo.attributes.position.needsUpdate = true;
+
+  if (codeOn && codeChars < codeTotal) { codeChars += dt * 34; renderCode(); }
+  if (letterOn && letterChars < letterText.length) {
+    letterChars += dt * 7;
+    $('letter').textContent = letterText.slice(0, Math.floor(letterChars));
+  }
+
+  // keep phones smooth: drop resolution, then bloom
+  if (!DEBUG && !document.hidden) slowT = dt > 0.045 ? slowT + dt : Math.max(0, slowT - dt * 0.5);
+  if (slowT > 3) {
+    slowT = 0;
+    if (pr > 1) { pr = 1; renderer.setPixelRatio(1); composer.setPixelRatio?.(1); uniforms.uPR.value = 1; fit(); }
+    else if (useBloom) useBloom = false;
+  }
+  if (useBloom) composer.render(); else renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);
+window.__tree = { setShape, applyTheme, get shape() { return shape; } };
