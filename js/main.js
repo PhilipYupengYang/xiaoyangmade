@@ -80,18 +80,18 @@ function fit() {
 }
 
 // ---------- particle shader ----------
-const uniforms = { uTime: { value: 0 }, uPR: { value: pr }, uScale: { value: 80 } };
+const uniforms = { uTime: { value: 0 }, uPR: { value: pr }, uScale: { value: 80 }, uBright: { value: 1 }, uSizeMul: { value: 1 } };
 const pMat = new THREE.ShaderMaterial({
   uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: `
     attribute vec3 color; attribute float aSize; attribute float aPhase;
-    uniform float uTime, uPR, uScale; varying vec3 vColor; varying float vA;
+    uniform float uTime, uPR, uScale, uBright, uSizeMul; varying vec3 vColor; varying float vA;
     void main() {
       vec3 p = position + 0.04 * vec3(sin(uTime * 1.3 + aPhase * 7.0), cos(uTime * 1.1 + aPhase * 5.0), sin(uTime * 0.9 + aPhase * 3.0));
       vec4 mv = modelViewMatrix * vec4(p, 1.0);
       float tw = 0.65 + 0.35 * sin(uTime * (1.5 + aPhase * 2.5) + aPhase * 40.0);
-      vA = tw; vColor = color;
-      gl_PointSize = aSize * uScale * uPR * (0.85 + 0.3 * tw) / -mv.z;
+      vA = tw; vColor = color * uBright;
+      gl_PointSize = aSize * uSizeMul * uScale * uPR * (0.85 + 0.3 * tw) / -mv.z;
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: `
@@ -107,6 +107,7 @@ const pMat = new THREE.ShaderMaterial({
 const N = isMobile ? 9000 : 15000;
 const pos = new Float32Array(N * 3), tgt = new Float32Array(N * 3), col = new Float32Array(N * 3), colT = new Float32Array(N * 3);
 const size = new Float32Array(N), phase = new Float32Array(N), delay = new Float32Array(N);
+const via = new Uint8Array(N), viaY = new Float32Array(N), viaEnd = new Float32Array(N); // build: first gather into a vertical line
 const role = new Uint8Array(N), bb = new Uint8Array(N), rnd = new Float32Array(N), ribU = new Float32Array(N), ornK = new Uint8Array(N);
 // roles: 0 body, 1 ribbon, 2 star, 3 ground rings, 4 ornament
 const cut = [0.62, 0.67, 0.80, 0.84, 1.0]; // body | orn | ribbon | star | rings
@@ -211,11 +212,11 @@ function setName() {
   const worldW = Math.min(20, visW * 0.86), sc = worldW / W;
   for (let i = 0; i < N; i++) {
     const o = i * 3;
-    if (n && i < N * 0.85) {
+    if (n && i < N * 0.72) {
       const k = ((rand() * n) | 0) * 2;
-      tgt[o] = (pts[k] - W / 2) * sc + (rand() - 0.5) * 0.08;
-      tgt[o + 1] = 2 + (Hh / 2 - pts[k + 1]) * sc + (rand() - 0.5) * 0.08;
-      tgt[o + 2] = (rand() - 0.5) * 0.5;
+      tgt[o] = (pts[k] - W / 2) * sc + (rand() - 0.5) * 0.04;
+      tgt[o + 1] = 2 + (Hh / 2 - pts[k + 1]) * sc + (rand() - 0.5) * 0.04;
+      tgt[o + 2] = (rand() - 0.5) * 0.2;
     } else {
       const a = rand() * Math.PI * 2, r = worldW * 0.55 + rand() * 6;
       tgt[o] = Math.cos(a) * r; tgt[o + 1] = 2 + Math.sin(a) * r * 0.45; tgt[o + 2] = (rand() - 0.5) * 4;
@@ -230,7 +231,13 @@ function setShape(s, build = false) {
   shape = s; shapeT = clock; building = build;
   SHAPES[s]();
   for (let i = 0; i < N; i++) {
-    delay[i] = build ? (role[i] === 3 ? rand() * 2.5 : role[i] === 2 ? 12 + rand() * 0.8 : role[i] === 1 ? 8.5 + ribU[i] * 3.5 : 1 + Math.max(0, (tgt[i * 3 + 1] - Y0) / H) * 8.5 + rand() * 1.4)
+    via[i] = 0;
+    if (build && role[i] === 0 && rand() < 0.2) {
+      const u = rand();
+      via[i] = 1; viaY[i] = Y0 + u * (H + 0.6); delay[i] = 0.2 + u * 3.2; viaEnd[i] = 4.6 + u * 2.6 + rand() * 0.6;
+      continue;
+    }
+    delay[i] = build ? (role[i] === 3 ? rand() * 3 : role[i] === 2 ? 13.6 + rand() * 0.8 : role[i] === 1 ? 10.5 + ribU[i] * 3.2 : 3 + Math.max(0, (tgt[i * 3 + 1] - Y0) / H) * 8 + rand() * 1.4)
       : rand() * (s === 'scatter' ? 0.15 : 0.45);
   }
   updateBar();
@@ -333,19 +340,22 @@ const codeReady = Promise.all(['js/main.js', 'js/hands.js'].map((u) => fetch(u).
     const body = (a + '\n' + b).split('\n').filter((l) => !/^\s*$/.test(l) || Math.random() < 0.3).map((l) => l.replace(/\t/g, '  ').slice(0, 90));
     CODE = CODE.concat(body.length > 20 ? body : [], CODE_END);
   }).finally(() => { codeLoaded = true; });
+let codeOffset = 0;
 let codeLoaded = false, codeOn = false, codeLine = 0, codeCol = 0, codeBudget = 0, codeDone = false, curEl = null;
 const CODE_KEEP = 60;
 function newCodeLine() {
   const el = document.createElement('div');
   el.className = 'cl';
   $('codeBody').appendChild(el);
+  codeOffset += el.offsetHeight || 19.2;
   while ($('codeBody').children.length > CODE_KEEP) $('codeBody').firstChild.remove();
   return el;
 }
 function codeTick(dt) {
+  if (codeOffset > 0.3) { codeOffset *= Math.exp(-dt * 7); $('codeBody').style.transform = `translateY(${codeOffset.toFixed(1)}px)`; }
   if (!codeOn || codeDone) return;
   // speed: quick burst while the tree forms, then a steady fast stream
-  codeBudget += dt * (clock - shapeT < 14 ? 520 : 380);
+  codeBudget += dt * (clock - shapeT < 16 ? 300 : 220);
   while (codeBudget > 0 && !codeDone) {
     if (!curEl) { curEl = newCodeLine(); codeCol = 0; }
     if (codeLine >= CODE.length) { codeBudget = 0; return; }
@@ -414,8 +424,8 @@ addEventListener('pointerup', (e) => {
 });
 
 // ---------- hands ----------
-let hands = null, lastPose = '';
-const POSE_LABEL = { open: '✋ 张开 → 散开', fist: '✊ 握拳 → 聚成树', pinch: '🤏 捏合 → TA 的名字', heart: '🫶 比心 → 爱心', mid: '✋ 张开手掌 / ✊ 握拳 / 🤏 捏合 / 🫶 双手比心', none: '把手举到镜头前（离镜头半米左右）' };
+let hands = null, lastPose = '', lastSeq = -1, fp = null, fingerW = 0, fingerVel = 0;
+const POSE_LABEL = { open: '✋ 张开 → 散开', fist: '✊ 握拳 → 聚成树', pinch: '🤏 捏合 → TA 的名字', heart: '🫶 比心 → 爱心', mid: '✋ 张开手掌 / ✊ 握拳 / 🤏 捏合 / 🫶 双手比心', none: '把手举到镜头前（离镜头半米左右）', point: '☝️ 食指画圈 → 跟着转（画得越快转得越快）' };
 $('handCta').addEventListener('click', () => startHands());
 async function startHands() {
   $('handCta').classList.add('hidden');
@@ -429,7 +439,7 @@ async function startHands() {
     hands = h; updateBar();
     await h.start();
     $('camLabel').textContent = POSE_LABEL.none;
-    hint('✋ 张开手 = 散开　✊ 握拳 = 聚拢　🤏 捏合 = 名字　🫶 双手比心 = 爱心'); $('hint').style.opacity = '1';
+    hint('✋ 张开 = 散开　✊ 握拳 = 聚拢　☝️ 食指画圈 = 跟着转　🤏 捏合 = 名字　🫶 比心 = 爱心'); $('hint').style.opacity = '1';
   } catch (err) {
     console.warn(err); hands = null; $('cam').classList.add('hidden'); updateBar();
     toast('摄像头没打开（可能没给权限）。点屏幕一样能玩～');
@@ -447,7 +457,18 @@ function handTick(dt) {
     else if (pose === 'pinch' && shape !== 'name') setShape('name');
     else if (pose === 'heart' && shape !== 'heart') setShape('heart');
   }
-  if (s.present) rotY += (s.x - 0.5) * dt * 3.2;
+  // ☝️ draw circles with the index finger: the tree turns the same way, as fast as your finger
+  if (pose === 'point' && s.seq !== lastSeq) {
+    lastSeq = s.seq;
+    if (!fp) fp = { cx: s.tipX, cy: s.tipY + 0.05, a: null, t: clock };
+    fp.cx += (s.tipX - fp.cx) * 0.06; fp.cy += (s.tipY - fp.cy) * 0.06;
+    const r = Math.hypot(s.tipX - fp.cx, s.tipY - fp.cy), a = Math.atan2(s.tipY - fp.cy, s.tipX - fp.cx);
+    if (fp.a !== null && r > 0.012) {
+      let da = a - fp.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+      fingerW += (da / Math.max(0.016, clock - fp.t) - fingerW) * 0.3;
+    }
+    fp.a = a; fp.t = clock;
+  } else if (pose !== 'point') { fp = null; fingerW *= Math.exp(-dt * 4); }
 }
 
 // ---------- maker ----------
@@ -488,10 +509,10 @@ function begin() {
   $('gate').classList.add('hidden');
   setShape('tree', true);
   codeOn = true;
-  at(13.5, showGreeting);
-  if (TO || AUTO) at(15, startLetter);
+  at(15, showGreeting);
+  if (TO || AUTO) at(16.5, startLetter);
   if (!makerOpen) {
-    at(16.5, () => { $('bar').classList.remove('hidden'); updateBar(); if (HAND || !isMobile) $('handCta').classList.remove('hidden');
+    at(18, () => { $('bar').classList.remove('hidden'); updateBar(); if (HAND || !isMobile) $('handCta').classList.remove('hidden');
       hint(isMobile ? '点一下屏幕让树散开，再点一下聚回来' : '点一下让树散开 · 拖动可以转 · 试试 ✋ 手势'); });
     at(26, () => $('hint').style.opacity = '0.35');
   }
@@ -505,7 +526,7 @@ function begin() {
       at(b + 16, () => setShape('heart'));
       at(b + 20, () => { setShape('tree'); loop(7); });
     };
-    loop(24);
+    loop(26);
   }
 }
 
@@ -538,11 +559,18 @@ function step(dt) {
   for (let i = timers.length - 1; i >= 0; i--) if (clock >= timers[i].t) { const f = timers[i].fn; timers.splice(i, 1); f(); }
 
   handTick(dt);
-  if (!drag) { spin *= 0.94; rotY += dt * 0.22 + spin * 0.5; }
+  { const nm = shape === 'name', ke = 1 - Math.exp(-dt * 3);
+    uniforms.uBright.value += ((nm ? 0.72 : 1) - uniforms.uBright.value) * ke;
+    uniforms.uSizeMul.value += ((nm ? 0.72 : 1) - uniforms.uSizeMul.value) * ke;
+    bloom.strength += ((nm ? 0.7 : 1) - bloom.strength) * ke; }
+  const pointing = lastPose === 'point';
+  fingerVel += (Math.max(-9, Math.min(9, fingerW * 0.75)) - fingerVel) * (1 - Math.exp(-dt * (pointing ? 6 : 1.2)));
+  rotY += fingerVel * dt;
+  if (!drag) { spin *= 0.94; rotY += dt * (pointing ? 0 : 0.22) + spin * 0.5; }
   group.rotation.y = rotY;
   const cr = Math.cos(-rotY), sr = Math.sin(-rotY);
   const el = clock - shapeT;
-  if (building && el > 16) building = false;
+  if (building && el > 19) building = false;
   const k = 1 - Math.exp(-dt * (shape === 'scatter' ? 3.2 : building ? 1.5 : 2.6));
   const sw = shape === 'tree' ? (building ? 1.1 : 0.6) : 0; // swirl: particles spiral in instead of flying straight
   const flow = shape === 'tree';
@@ -551,6 +579,11 @@ function step(dt) {
     if (el < delay[i]) continue;
     const o = i * 3;
     let tx, ty, tz;
+    if (building && via[i] && el < viaEnd[i]) { // the central line
+      const kv = 1 - Math.exp(-dt * 4.5);
+      pos[o] += -pos[o] * kv; pos[o + 1] += (viaY[i] - pos[o + 1]) * kv; pos[o + 2] += -pos[o + 2] * kv;
+      continue;
+    }
     if (flow && role[i] === 1) {
       ribbonPoint((ribU[i] + clock * 0.022) % 1, tmp, 0); tx = tmp[0]; ty = tmp[1]; tz = tmp[2];
     } else { tx = tgt[o]; ty = tgt[o + 1]; tz = tgt[o + 2]; }
@@ -588,6 +621,7 @@ function render(dt) {
   if (useBloom) composer.render(); else renderer.render(scene, camera);
 }
 // test-only: ?t=12 fast-forwards the animation 12 s (for checking frames / thumbnails)
-if (params.get('t')) codeReady.then(() => { if (!started) begin(); const T = +params.get('t'); for (let x = 0; x < T * 30; x++) step(1 / 30); });
+if (params.get('t')) codeReady.then(() => { if (!started) begin(); const T = +params.get('t'); for (let x = 0; x < T * 30; x++) step(1 / 30);
+  if (params.get('shape')) { setShape(params.get('shape')); for (let x = 0; x < 120; x++) step(1 / 30); } });
 requestAnimationFrame(frame);
 window.__tree = { setShape, applyTheme, get shape() { return shape; } };

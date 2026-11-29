@@ -71,7 +71,8 @@ export class Hands {
     const feats = hands.map((lm) => {
       const size = d(lm[0], lm[9]);
       const ext = TIPS.reduce((a, t) => a + d(lm[0], lm[t]), 0) / 4 / size;
-      return { lm, size, ext, pinch: d(lm[4], lm[8]) / size, x: 1 - lm[9].x, y: lm[9].y };
+      const idx = d(lm[0], lm[8]) / size, rest = (d(lm[0], lm[12]) + d(lm[0], lm[16]) + d(lm[0], lm[20])) / 3 / size;
+      return { lm, size, ext, idx, rest, pinch: d(lm[4], lm[8]) / size, x: 1 - lm[9].x, y: lm[9].y };
     });
     // Heart (比心 with two hands): thumb tips touch and index tips touch.
     if (feats.length === 2) {
@@ -83,9 +84,12 @@ export class Hands {
     s.present = true;
     s.x += (f.x - s.x) * 0.35;
     s.y += (f.y - s.y) * 0.35;
+    s.tipX = 1 - f.lm[8].x; s.tipY = f.lm[8].y; s.seq = (s.seq || 0) + 1;
     let pose = 'mid';
-    if (f.ext < 1.45) pose = 'fist';          // check fist first
-    else if (f.pinch < 0.33) pose = 'pinch';
+    if (f.idx > 1.5 && f.rest < 1.3 && f.pinch > 0.45) pose = 'point'; // ☝️ only the index finger out
+    else if (f.ext < 1.45) pose = 'fist';
+    else
+    if (pose === 'mid' && f.pinch < 0.33) pose = 'pinch';
     else if (f.ext > 1.7) pose = 'open';
     this._settle(pose);
   }
