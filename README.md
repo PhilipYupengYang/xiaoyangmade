@@ -2,6 +2,9 @@
 
 星尘聚成树 → 光带缠绕 → 顶上一颗星 → 写上 TA 的名字和一句话。参考了抖音 4+1 条样片（取经台 v010–v014）。
 
+## 线上网址
+**https://philipyupengyang.github.io/xmas-tree/** （GitHub 公开仓库 PhilipYupengYang/xmas-tree，改完 `git commit` + `git push`，约 1 分钟后生效）
+
 ## 怎么打开（本地）
 ```bash
 cd ~/Desktop/AI学习/视频制作工作流/剧集/第10期-圣诞树/网页 && python3 -m http.server 8765
@@ -29,7 +32,7 @@ cd ~/Desktop/AI学习/视频制作工作流/剧集/第10期-圣诞树/网页 && 
 - **版本 B（手势，像样片④）**：电脑开 `/?clean&to=名字`，点 ✋，**用手机在暗处拍电脑屏幕 + 自己的手**（样片④就是这么拍的，有现场感）。
 
 ## 还没做 / 要注意
-- 还没上线。要给别人用必须先部署成一个网址（建议 GitHub Pages；Vercel/Cloudflare 在国内打不开，见 birthday-memory-cake 的 references/deploy.md）。
+- 2026-11-29 已上线 GitHub Pages。Vercel/Cloudflare 在国内打不开，别换过去。
 - 微信里：页面能开；摄像头在微信内置浏览器里经常打不开，页面会提示「··· → 在浏览器打开」，点屏幕玩不受影响。
 - `github.io` 在微信里偶尔会被提示「非微信官方网页」，上线后要用真手机在微信里点一次确认。
 - 帧率是在电脑上测的；手机上会自动降分辨率、必要时关掉光晕保流畅，要用真手机看一下效果。
