@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#03040a">
+<title>🎄 一棵送给你的圣诞树</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<!-- left: code typing (like the samples) -->
+<pre id="code" aria-hidden="true"><div class="code-title">christmas.js</div><code id="codeBody"></code></pre>
+
+<!-- greeting -->
+<div id="greet" class="hidden">
+  <div class="merry">Merry Christmas</div>
+  <div id="toLine" class="to"></div>
+  <div id="letter" class="hidden"></div>
+</div>
+
+<!-- receiver: tap to open -->
+<div id="gate" class="hidden">
+  <div class="gate-card">
+    <div class="gift">🎁</div>
+    <div id="gateText">有人给你种了一棵圣诞树</div>
+    <button id="gateBtn" class="primary">点开看看</button>
+  </div>
+</div>
+
+<!-- maker: create a link -->
+<div id="maker" class="hidden">
+  <div class="card">
+    <h1>做一棵送给 TA 的圣诞树 🎄</h1>
+    <label>TA 的名字<input id="mTo" maxlength="8" placeholder="比如：小美"></label>
+    <label>想对 TA 说的话（可不填）<textarea id="mMsg" maxlength="80" rows="3" placeholder="圣诞快乐！&#10;愿这个冬天，有好运和你一起。"></textarea></label>
+    <label>你的名字（可不填）<input id="mFrom" maxlength="8" placeholder="比如：小阳"></label>
+    <div class="label">颜色</div>
+    <div id="mThemes" class="chips"></div>
+    <div class="row">
+      <button id="mPreview">先看看效果</button>
+      <button id="mMake" class="primary">生成链接</button>
+    </div>
+    <div id="mOut" class="hidden">
+      <div class="out-tip">复制下面的链接，微信发给 TA，点开就能看：</div>
+      <div class="out-row"><input id="mLink" readonly><button id="mCopy" class="primary">复制</button></div>
+    </div>
+    <div class="credit">抖音 @小阳从零学AI · 免费做，随便送</div>
+  </div>
+</div>
+
+<!-- receiver controls -->
+<div id="hint" class="hidden"></div>
+<div id="bar" class="hidden">
+  <button data-act="hand">✋ 手势</button>
+  <button data-act="theme">🎨 换色</button>
+  <button data-act="scatter">✨ 散开</button>
+  <button data-act="name">💌 名字</button>
+  <button data-act="heart">💗 爱心</button>
+  <button data-act="make">🎄 我也做一棵</button>
+</div>
+
+<!-- webcam preview -->
+<div id="cam" class="hidden">
+  <video id="camVideo" playsinline muted></video>
+  <canvas id="camOverlay"></canvas>
+  <div id="camLabel">正在打开摄像头…</div>
+</div>
+
+<div id="toast" class="hidden"></div>
+<button id="handCta" class="hidden">✋ 打开摄像头，用手控制圣诞树</button>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
