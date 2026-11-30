@@ -14,7 +14,7 @@ const AUTO = params.has('auto');
 const DEBUG = params.has('debug');
 const HAND = params.has('hand');
 if (AUTO || params.has('clean')) document.body.classList.add('clean');
-if (params.has('code')) document.body.classList.add('show-code');
+if (params.has('code') || AUTO) document.body.classList.add('show-code');
 
 // ---------- gift data from the link ----------
 const enc = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))))
@@ -67,9 +67,10 @@ let visW = 20, visH = 24;
 function fit() {
   const w = innerWidth, h = innerHeight, aspect = w / h, tan = Math.tan(THREE.MathUtils.degToRad(22.5));
   const portrait = aspect < 0.8;
-  const z = Math.max(24 / (2 * tan), (portrait ? 17.5 : 19) / (2 * tan * aspect));
+  const codeShown = getComputedStyle($('code')).display !== 'none';
+  const z = Math.max(24 / (2 * tan), (portrait ? (codeShown ? 21 : 17.5) : 19) / (2 * tan * aspect));
   visH = 2 * z * tan; visW = visH * aspect;
-  const ty = portrait ? 1 - visH * 0.12 : 0.4;
+  const ty = portrait ? (codeShown ? 1 - visH * 0.03 : 1 - visH * 0.12) : 0.4;
   const tx = 0;
   camera.position.set(tx, ty + 2.6, z);
   lookAt.set(tx, ty, 0);
@@ -512,7 +513,7 @@ function begin() {
   at(15, showGreeting);
   if (TO || AUTO) at(16.5, startLetter);
   if (!makerOpen) {
-    at(18, () => { $('bar').classList.remove('hidden'); updateBar(); if (HAND || !isMobile) $('handCta').classList.remove('hidden');
+    at(18, () => { $('bar').classList.remove('hidden'); updateBar(); if (!AUTO && (HAND || !isMobile)) $('handCta').classList.remove('hidden');
       hint(isMobile ? '点一下屏幕让树散开，再点一下聚回来' : '点一下让树散开 · 拖动可以转 · 试试 ✋ 手势'); });
     at(26, () => $('hint').style.opacity = '0.35');
   }
