@@ -7,16 +7,17 @@ html, body { margin: 0; height: 100%; background: #03040a; color: #f4f1ff; overf
 .hidden { display: none !important; }
 
 /* code panel */
-#code { position: fixed; left: 28px; top: 28px; bottom: 28px; margin: 0; width: min(430px, 29vw); pointer-events: none; overflow: hidden;
+#code { position: fixed; left: 24px; top: 9vh; bottom: 14vh; margin: 0; width: min(330px, 21vw); pointer-events: none; overflow: hidden;
   display: flex; flex-direction: column;
-  font: 12px/1.6 "SF Mono", Menlo, Consolas, monospace; color: rgba(200,212,245,.42);
-  padding: 10px 14px 14px; white-space: pre-wrap; opacity: .85; }
+  font: 10.5px/1.6 "SF Mono", Menlo, Consolas, monospace; color: rgba(200,212,245,.42);
+  padding: 0; white-space: pre-wrap; opacity: .45; }
+#code .code-title { display: none; }
 #code .code-title { color: rgba(255,255,255,.3); font-size: 12px; border-bottom: 1px solid rgba(255,255,255,.05);
   padding-bottom: 6px; margin-bottom: 8px; }
 #code code { flex: 1; display: flex; will-change: transform; flex-direction: column; justify-content: flex-end; overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%); mask-image: linear-gradient(to bottom, transparent, #000 30%); }
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 93%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 93%, transparent); }
 #code .cl { white-space: pre; overflow: hidden; text-overflow: clip; min-height: 1.6em; }
-#code .ln { color: rgba(255,255,255,.14); display: inline-block; width: 34px; text-align: right; margin-right: 10px; }
+#code .ln { display: none; }
 #code .c { color: rgba(127,139,176,.6); } #code .k { color: rgba(199,146,234,.62); } #code .s { color: rgba(255,203,139,.58); } #code .f { color: rgba(130,170,255,.62); }
 #code .cursor { display: inline-block; width: 7px; height: 14px; background: #fff; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }

@@ -56,7 +56,7 @@ const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 40
 const lookAt = new THREE.Vector3();
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.0, 0.38, 0.32);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.95, 0.26, 0.4);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 let useBloom = true;
@@ -268,7 +268,7 @@ let colorT = 0;
 
 // ---------- background: aurora, stars, snow ----------
 const aurU = { uTime: uniforms.uTime, c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() } };
-const aurora = new THREE.Mesh(new THREE.PlaneGeometry(340, 170), new THREE.ShaderMaterial({
+const aurora = new THREE.Mesh(new THREE.PlaneGeometry(170, 120), new THREE.ShaderMaterial({
   uniforms: aurU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `
@@ -278,18 +278,22 @@ const aurora = new THREE.Mesh(new THREE.PlaneGeometry(340, 170), new THREE.Shade
       return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
     void main(){
       vec2 uv = vUv; float t = uTime * 0.06; vec3 acc = vec3(0.0);
+      bool refl = uv.y < 0.42;                 // mirror image on the 'ice' below the horizon
+      if (refl) uv.y = 0.84 - uv.y + 0.012 * sin(uv.x * 90.0 + uTime * 1.3);
       for (int i = 0; i < 3; i++) {
         float fi = float(i);
         float c = 0.66 + fi * 0.07 + 0.07 * sin(uv.x * 5.0 + t * 3.0 + fi * 2.1) + 0.05 * (n(vec2(uv.x * 3.0 + fi, t)) - 0.5);
-        float band = exp(-pow((uv.y - c) / (0.045 + 0.02 * fi), 2.0));
-        float streak = 0.55 + 0.45 * n(vec2(uv.x * 70.0 + fi * 9.0, t * 4.0));
+        float band = exp(-pow((uv.y - c) / (0.032 + 0.014 * fi), 2.0));
+        float streak = 0.35 + 0.65 * n(vec2(uv.x * 70.0 + fi * 9.0, t * 4.0));
+        band += 0.55 * exp(-pow((uv.y - c - 0.05) / 0.12, 2.0)) * step(c, uv.y) * n(vec2(uv.x * 40.0 + fi, t * 2.0)); // rays fading upward
         float fade = smoothstep(0.0, 0.3, uv.x) * smoothstep(1.0, 0.7, uv.x) * (0.35 + 0.65 * n(vec2(uv.x * 2.0 - t, fi)));
         acc += mix(c1, c2, clamp(uv.x * 1.3 - 0.15 + fi * 0.2, 0.0, 1.0)) * band * streak * fade;
       }
-      gl_FragColor = vec4(acc * 0.11, 1.0);
+      acc = pow(acc * 0.75, vec3(1.35)) * 1.6;      // keep the dark sky dark, colours saturated
+      gl_FragColor = vec4(acc * (refl ? 0.12 : 0.46) * smoothstep(0.0, 0.12, vUv.y), 1.0);
     }`,
 }));
-aurora.position.set(0, 0, -70);
+aurora.position.set(0, -8, -70);
 scene.add(aurora);
 
 function makeLayer(count, place, sizeFn, bright) {
@@ -352,8 +356,15 @@ function newCodeLine() {
   while ($('codeBody').children.length > CODE_KEEP) $('codeBody').firstChild.remove();
   return el;
 }
+let codeShownOffset = -1;
 function codeTick(dt) {
-  if (codeOffset > 0.3) { codeOffset *= Math.exp(-dt * 7); $('codeBody').style.transform = `translateY(${codeOffset.toFixed(1)}px)`; }
+  codeOffset *= Math.exp(-dt * 7);
+  codeType(dt);
+  // apply the glide AFTER adding new lines in this same frame, so a new line never shows one frame early (that was the flicker)
+  const o = codeOffset < 0.3 ? 0 : Math.round(codeOffset * 2) / 2;
+  if (o !== codeShownOffset) { codeShownOffset = o; $('codeBody').style.transform = o ? `translateY(${o}px)` : ''; }
+}
+function codeType(dt) {
   if (!codeOn || codeDone) return;
   // speed: quick burst while the tree forms, then a steady fast stream
   codeBudget += dt * (clock - shapeT < 16 ? 300 : 220);
