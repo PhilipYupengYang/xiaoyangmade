@@ -1,5 +1,6 @@
-// A cheerful music-box "Jingle Bells" (James Lord Pierpont, 1857 — public domain), synthesized live with Web Audio.
-// No audio file, nothing copyrighted: melody on a music box, a bouncy bass, and little sleigh bells on the off-beats.
+// A full, upbeat "Jingle Bells" (James Lord Pierpont, 1857 — public domain), synthesized live with Web Audio.
+// No audio file, nothing copyrighted: warm string pad that never stops, bell + lead melody, bass, light drums and sleigh bells,
+// all through a compressor so it's properly loud on a phone.
 
 const N = (name) => {               // 'E5' -> frequency
   const m = /^([A-G])(#?)(\d)$/.exec(name);
@@ -40,7 +41,10 @@ export class MusicBox {
       const wet = ctx.createGain(); wet.gain.value = 0.22;
       this.bus = ctx.createGain();
       this.bus.connect(this.master); this.bus.connect(verb); verb.connect(wet); wet.connect(this.master);
-      this.master.connect(ctx.destination);
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -20; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.25;
+      const makeup = ctx.createGain(); makeup.gain.value = 1.9;
+      this.master.connect(comp); comp.connect(makeup); makeup.connect(ctx.destination);
       const nlen = ctx.sampleRate * 0.25; this.noise = ctx.createBuffer(1, nlen, ctx.sampleRate);   // for the sleigh bells
       const nd = this.noise.getChannelData(0); for (let i = 0; i < nlen; i++) nd[i] = Math.random() * 2 - 1;
     }
@@ -48,7 +52,7 @@ export class MusicBox {
     this.on = true;
     const now = this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(now);
-    this.master.gain.setTargetAtTime(0.5, now, 0.4);
+    this.master.gain.setTargetAtTime(0.9, now, 0.4);
     if (!this.timer) { this.t = now + 0.15; this.i = 0; this.beat = 0; this.timer = setInterval(() => this._schedule(), 100); this._schedule(); }
     return true;
   }
@@ -71,11 +75,12 @@ export class MusicBox {
       // accompaniment for every beat this note covers (bass on 1 & 3, chord on 2 & 4, sleigh bells on the off-beats)
       for (let b = Math.ceil(this.beat - 1e-6); b < this.beat + beats - 1e-6; b++) {
         const at = this.t + (b - this.beat) * spb, bar = Math.floor(b / 4) % CHORDS.length, inBar = b % 4, ch = CHORD[CHORDS[bar]];
-        if (inBar === 0 || inBar === 2) this._bass(N(ch[inBar === 0 ? 0 : 1]), at);
-        else { this._pluck(N(ch[2]), at, 0.045); this._pluck(N(ch[3]), at, 0.04); }
-        this._jingle(at + spb * 0.5, inBar === 3 ? 0.06 : 0.035);
+        if (inBar === 0) this._pad(ch, at, spb * 4);                    // warm chord bed that never stops
+        if (inBar === 0 || inBar === 2) { this._bass(N(ch[inBar === 0 ? 0 : 1]), at); this._kick(at); }
+        else { this._pluck(N(ch[2]), at, 0.06); this._pluck(N(ch[3]), at, 0.05); this._snare(at); }
+        this._jingle(at, 0.05); this._jingle(at + spb * 0.5, inBar === 3 ? 0.09 : 0.06);
       }
-      if (note) this._bell(N(note), this.t, 0.15);
+      if (note) { this._bell(N(note), this.t, 0.17); this._lead(N(note), this.t, beats * spb); }
       this.t += beats * spb; this.beat += beats; this.i++;
       if (this.i >= MELODY.length) { this.i = 0; this.beat = 0; }
     }
@@ -92,6 +97,42 @@ export class MusicBox {
     });
   }
 
+  _pad(ch, t, dur) {                                            // soft strings: detuned saws through a low-pass filter
+    const ctx = this.ctx, lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 0.4;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.25);
+    g.gain.setValueAtTime(0.05, t + dur - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.35);
+    lp.connect(g); g.connect(this.bus);
+    ch.slice(1).forEach((n) => [-7, 0, 7].forEach((cents) => {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = N(n); o.detune.value = cents;
+      o.connect(lp); o.start(t); o.stop(t + dur + 0.4);
+    }));
+  }
+
+  _lead(f, t, dur) {                                            // a soft lead that doubles the melody so it carries
+    const ctx = this.ctx, lp = ctx.createBiquadFilter(), g = ctx.createGain(), o = ctx.createOscillator(), vib = ctx.createOscillator(), vg = ctx.createGain();
+    o.type = 'square'; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = 2200;
+    vib.frequency.value = 5.5; vg.gain.value = f * 0.004; vib.connect(vg); vg.connect(o.frequency);
+    const end = t + Math.max(0.12, dur * 0.92);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.045, t + 0.02);
+    g.gain.setValueAtTime(0.04, end - 0.03); g.gain.exponentialRampToValueAtTime(0.0001, end + 0.08);
+    o.connect(lp); lp.connect(g); g.connect(this.bus); o.start(t); vib.start(t); o.stop(end + 0.1); vib.stop(end + 0.1);
+  }
+
+  _kick(t) {
+    const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.25);
+  }
+
+  _snare(t) {
+    const ctx = this.ctx, src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = this.noise; bp.type = 'bandpass'; bp.frequency.value = 1900; bp.Q.value = 0.8;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+    src.connect(bp); bp.connect(g); g.connect(this.bus); src.start(t); src.stop(t + 0.18);
+  }
+
   _pluck(f, t, vol) {                                           // short chord notes
     const ctx = this.ctx, g = ctx.createGain(), o = ctx.createOscillator();
     o.type = 'triangle'; o.frequency.value = f;
@@ -102,7 +143,7 @@ export class MusicBox {
   _bass(f, t) {                                                 // bouncy bass
     const ctx = this.ctx, g = ctx.createGain(), o = ctx.createOscillator();
     o.type = 'triangle'; o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
     o.connect(g); g.connect(this.bus); o.start(t); o.stop(t + 0.5);
   }
 
