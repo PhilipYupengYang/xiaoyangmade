@@ -3,13 +3,13 @@
 星尘聚成树 → 光带缠绕 → 顶上一颗星 → 写上 TA 的名字和一句话。参考了抖音 4+1 条样片（取经台 v010–v014）。
 
 ## 线上网址
-**https://xiaoyangmade.com/tree/** （域名 2026-11-29 在 Cloudflare 买的，DNS 指到 GitHub Pages；仓库 PhilipYupengYang/xiaoyangmade，网页在 tree/ 文件夹，根目录是「小阳做的」首页；改完 `git commit` + `git push`，约 1 分钟后生效）
+**https://xiaoyangmade.com/xmas/** （域名 2026-11-29 在 Cloudflare 买的，DNS 指到 GitHub Pages；仓库 PhilipYupengYang/xiaoyangmade，网页在 xmas/ 文件夹（/tree 和 /christmas 会跳过来），根目录是「小阳做的」首页；改完 `git commit` + `git push`，约 1 分钟后生效）
 
 ## 怎么打开（本地）
 ```bash
 cd ~/Desktop/AI学习/视频制作工作流/剧集/第10期-圣诞树/网页 && python3 -m http.server 8765
 ```
-浏览器开 http://localhost:8765/tree/ （直接双击 index.html 打不开，必须走 http）。
+浏览器开 http://localhost:8765/xmas/ （直接双击 index.html 打不开，必须走 http）。
 
 ## 网址参数
 | 网址 | 用途 |
