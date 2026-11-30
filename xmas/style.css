@@ -92,6 +92,9 @@ body.clean #handCta { bottom: 40px; }
 #musicBtn.off { animation: none; opacity: .7; }
 @keyframes spinSlow { to { transform: rotate(360deg); } }
 body.clean #musicBtn { display: none; }
+#musicCredit { position: fixed; left: 10px; bottom: calc(4px + env(safe-area-inset-bottom)); z-index: 2; font-size: 10px; color: rgba(255,255,255,.32); pointer-events: auto; }
+#musicCredit a { color: inherit; }
+body.clean #musicCredit { display: none; }
 
 /* preview mode: jump straight to the link */
 #pvBar { position: fixed; left: 50%; transform: translateX(-50%); top: calc(14px + env(safe-area-inset-top)); z-index: 7; display: flex; gap: 8px; }

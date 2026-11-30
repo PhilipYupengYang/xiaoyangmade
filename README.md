@@ -52,3 +52,6 @@ cd ~/Desktop/AI学习/视频制作工作流/剧集/第10期-圣诞树/网页 && 
 - **加新作品**：在 `index.html` 的 `PRODUCTS` 数组加一条。素材放 `assets/`，同名三件：`xxx.mp4`（竖 4:5，720×900，10–15 秒，两遍编码 1.5Mbps、3MB 内）、`xxx.webp`（360×450 10fps 动图，微信不自动播视频时自动换成它）、`xxx.jpg`（封面）。
 - 网页类作品的预览视频用「虚拟时钟逐帧截图」录（不要用 playwright 的 recordVideo，糊）：脚本思路见 2026-11-29 会话——addInitScript 接管 performance.now / requestAnimationFrame，每帧前进 1/30 秒再截图，ffmpeg 拼。注意要 30fps，20fps 会触发圣诞树页的「手机太卡→关光晕」保护。
 - 任务小宠的小动物来自 `桌面宠物/desktop-pet/renderer/pets.js`（复制到 `assets/pets.js`，那边改了要重新复制）。
+
+## 音乐版权
+网页背景音乐：“Jingle Bells” (版本 3) — Kevin MacLeod (incompetech.com)，Creative Commons 署名 4.0（CC BY 4.0）https://creativecommons.org/licenses/by/4.0/ 。可免费商用，条件是署名：页面左下角和制作页底部都写了，**别删**。文件：xmas/audio/jingle-bells.mp3（原 320k 转成 128k，1.6MB）。

@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { MusicBox } from './music.js?v=20261130i';
+import { MusicBox } from './music.js?v=20261130j';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -779,10 +779,11 @@ if (params.has('pv') && gift) {
 let clock = 0, started = false;
 const timers = [];
 const at = (sec, fn) => timers.push({ t: clock + sec, fn });
-// ---------- music: a music-box "Silent Night" (public domain, synthesized — no audio file) ----------
+// ---------- music: "Jingle Bells" by Kevin MacLeod (incompetech.com), CC BY 4.0 — credit shown in #musicCredit ----------
 const music = new MusicBox();
 function setMusicBtn() { $('musicBtn').textContent = music.on ? '🎵' : '🔇'; $('musicBtn').classList.toggle('off', !music.on); }
-function startMusic() { if (music.on || musicOff) return; if (music.start()) { $('musicBtn').classList.remove('hidden'); setMusicBtn(); } }
+music.onchange = setMusicBtn;
+function startMusic() { if (music.on || musicOff) return; if (music.start()) { $('musicBtn').classList.remove('hidden'); $('musicCredit').classList.remove('hidden'); setMusicBtn(); } }
 let musicOff = false;
 $('musicBtn').addEventListener('click', (e) => { e.stopPropagation(); const on = music.toggle(); musicOff = !on; setMusicBtn(); });
 addEventListener('pointerdown', startMusic, { once: true });          // browsers only allow sound after the first tap
