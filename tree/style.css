@@ -86,6 +86,9 @@ body.clean #handCta { bottom: 40px; }
 
 /* clean recording mode */
 body.clean #bar, body.clean #hint { display: none !important; }
+/* filming: keep the camera running but hide its preview + the mouse */
+body.clean #cam { opacity: 0; pointer-events: none; }
+body.clean, body.clean #scene { cursor: none; }
 
 @media (max-width: 760px) {
   body:not(.show-code) #code { display: none; }
