@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { MusicBox } from './music.js?v=20261130k';
+import { MusicBox } from './music.js?v=20261130l';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -49,6 +49,12 @@ let themeKey = THEMES[gift?.c] ? gift.c : (THEMES[params.get('c')] ? params.get(
 const canvas = $('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 let pr = Math.min(devicePixelRatio, 2);
+var skyRT = null;                                   // created after the sky shader below
+const SKY_SCALE = 0.5;
+function resizeSky() { if (!skyRT) return; skyRT.setSize(Math.max(2, Math.round(innerWidth * pr * SKY_SCALE)), Math.max(2, Math.round(innerHeight * pr * SKY_SCALE))); aurU.uAspect.value = innerWidth / innerHeight; }
+// cap the total number of pixels on big retina screens (6M+ pixels made everything stutter)
+function capPR() { const MAXPX = isMobile ? 2.6e6 : 3.4e6; return Math.max(1, Math.min(pr, Math.sqrt(MAXPX / (innerWidth * innerHeight)))); }
+pr = capPR();
 renderer.setPixelRatio(pr);
 renderer.setSize(innerWidth, innerHeight);
 renderer.setClearColor(0x03040a, 1);
@@ -78,7 +84,8 @@ function fit() {
   camDef.copy(camera.position); lookDef.copy(lookAt);
   camera.lookAt(lookAt);
   camera.aspect = aspect; camera.updateProjectionMatrix();
-  renderer.setSize(w, h); composer.setSize(w, h); // composer also resizes the bloom at full retina resolution (a manual bloom.setSize(w,h) made it low-res = blocky squares on phones)
+  renderer.setSize(w, h); composer.setSize(w, h);
+  resizeSky();
   uniforms.uScale.value = h * 0.085;
 }
 
@@ -474,9 +481,11 @@ let colorT = 0;
 
 // ---------- background: one painted sky (soft aurora, stars, far mountains, pine row, icy lake) ----------
 const aurU = { uTime: uniforms.uTime, c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() } };
-const aurora = new THREE.Mesh(new THREE.PlaneGeometry(170, 120), new THREE.ShaderMaterial({
+aurU.uAspect = { value: innerWidth / innerHeight };
+const aurora = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
   uniforms: aurU, depthWrite: false, depthTest: false,
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  // full-screen quad; map the screen onto the same 'painted backdrop' coordinates as before (a 170x120 board 99 units away)
+  vertexShader: 'uniform float uAspect; varying vec2 vUv; void main(){ vec2 s = position.xy * 0.5 + 0.5; vUv = vec2(0.5 + (s.x - 0.5) * 82.0 * uAspect / 170.0, 0.525 + (s.y - 0.5) * 82.0 / 120.0); gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
     precision highp float;
     varying vec2 vUv; uniform float uTime; uniform vec3 c1, c2;
@@ -506,7 +515,7 @@ const aurora = new THREE.Mesh(new THREE.PlaneGeometry(170, 120), new THREE.Shade
         col = mix(vec3(0.12, 0.17, 0.32), vec3(0.02, 0.035, 0.09), smoothstep(HZ, 0.85, y));   // night sky, lighter at the horizon
         col += aur(uv) * 0.62;
         vec2 g = uv * vec2(300.0, 210.0); vec2 id = floor(g); float r = h(id);                // stars
-        if (r > 0.982) { float s = smoothstep(0.12, 0.0, length(fract(g) - 0.5)) * (0.55 + 0.45 * sin(uTime * 2.0 + r * 90.0));
+        if (false && r > 0.982) { float s = smoothstep(0.12, 0.0, length(fract(g) - 0.5)) * (0.55 + 0.45 * sin(uTime * 2.0 + r * 90.0));
           col += vec3(0.9, 0.93, 1.0) * s * 0.9 * smoothstep(HZ + 0.06, 0.62, y); }
         float m1 = HZ + 0.03 + 0.11 * pow(fbm(vec2(uv.x * 4.0, 1.3)), 1.6) + 0.02 * abs(sin(uv.x * 13.0 + 1.0));   // far snowy mountains
         if (y < m1) {
@@ -537,10 +546,13 @@ const aurora = new THREE.Mesh(new THREE.PlaneGeometry(170, 120), new THREE.Shade
       gl_FragColor = vec4(pow(max(col, 0.0), vec3(2.2)), 1.0);   // colours above are picked in screen (sRGB) space
     }`,
 }));
-aurora.position.set(0, -3, -99);     // the sky is attached to the camera, so it always fills the view (even while the camera circles the tree)
-aurora.renderOrder = -10;
-camera.add(aurora);
-scene.add(camera);
+// the sky is soft, so it's drawn at half resolution into a texture and used as the background (it was the biggest GPU cost)
+aurora.frustumCulled = false;
+const skyScene = new THREE.Scene(); skyScene.add(aurora);
+const skyCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+skyRT = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false });
+scene.background = skyRT.texture;
+resizeSky();
 
 function makeLayer(count, place, sizeFn, bright) {
   const p = new Float32Array(count * 3), c = new Float32Array(count * 3), s = new Float32Array(count), ph = new Float32Array(count);
@@ -552,6 +564,9 @@ function makeLayer(count, place, sizeFn, bright) {
   g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
   const m = new THREE.Points(g, pMat); m.frustumCulled = false; scene.add(m); return p;
 }
+// crisp stars as their own layer (painting them into the half-resolution sky made them blurry squares)
+makeLayer(isMobile ? 500 : 800, (p, o) => { p[o] = (rand() - 0.5) * 260; p[o + 1] = -3 + Math.pow(rand(), 0.8) * 70; p[o + 2] = -95 - rand() * 20; },
+  () => 1.6 + rand() * 2.6, () => 0.25 + Math.pow(rand(), 3) * 0.75);
 const SNOW = isMobile ? 350 : 600;
 const snow = makeLayer(SNOW, (p, o) => { p[o] = (rand() - 0.5) * 50; p[o + 1] = -12 + rand() * 32; p[o + 2] = (rand() - 0.5) * 30; },
   () => 0.9 + rand() * 1.1, () => 0.35 + rand() * 0.4);
@@ -911,12 +926,13 @@ function step(dt) {
 }
 function render(dt) {
   // keep phones smooth: drop resolution, then bloom
-  if (!DEBUG && !document.hidden) slowT = dt > 0.055 ? slowT + dt : Math.max(0, slowT - dt * 0.5);
-  if (slowT > 4) { // only when really struggling: step resolution down a little, never below 1.25x
+  if (!DEBUG && !document.hidden && clock > 1.5) slowT = dt > 0.026 ? slowT + dt : Math.max(0, slowT - dt * 0.7);
+  if (slowT > 1.5) { // only when really struggling: step resolution down a little, never below 1.25x
     slowT = 0;
-    if (pr > 1.3) { pr = Math.max(1.25, pr - 0.25); renderer.setPixelRatio(pr); composer.setPixelRatio?.(pr); uniforms.uPR.value = pr; fit(); }
+    if (pr > 1.05) { pr = Math.max(1, pr - 0.25); renderer.setPixelRatio(pr); composer.setPixelRatio?.(pr); uniforms.uPR.value = pr; fit(); }
     else if (useBloom) useBloom = false;
   }
+  renderer.setRenderTarget(skyRT); renderer.render(skyScene, skyCam); renderer.setRenderTarget(null);
   if (useBloom) composer.render(); else renderer.render(scene, camera);
 }
 // test-only: ?t=12 fast-forwards the animation 12 s (for checking frames / thumbnails)
