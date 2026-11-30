@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { MusicBox } from './music.js?v=20261130g';
+import { MusicBox } from './music.js?v=20261130h';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -107,7 +107,7 @@ const pMat = new THREE.ShaderMaterial({
 });
 
 // ---------- tree particles ----------
-const N = isMobile ? 9500 : 15000;
+const N = isMobile ? 12500 : 20000;
 const pos = new Float32Array(N * 3), tgt = new Float32Array(N * 3), col = new Float32Array(N * 3), colT = new Float32Array(N * 3);
 const size = new Float32Array(N), phase = new Float32Array(N), delay = new Float32Array(N);
 const via = new Uint8Array(N), viaY = new Float32Array(N), viaEnd = new Float32Array(N); // build: first gather into a vertical line
@@ -118,7 +118,7 @@ for (let i = 0; i < N; i++) {
   const f = i / N;
   role[i] = f < cut[0] ? 0 : f < cut[1] ? 4 : f < cut[2] ? 1 : f < cut[3] ? 2 : 3;
   rnd[i] = Math.random(); phase[i] = Math.random(); ribU[i] = Math.random(); ornK[i] = (Math.random() * 3) | 0;
-  size[i] = role[i] === 4 ? 1.8 + Math.random() * 0.8 : role[i] === 2 ? 1.1 : role[i] === 1 ? 0.95 : role[i] === 3 ? 0.55 + Math.random() * 0.35 : 0.5 + Math.random() * 0.7;
+  size[i] = role[i] === 4 ? 1.8 + Math.random() * 0.8 : role[i] === 2 ? 1.1 : role[i] === 1 ? 0.95 : role[i] === 3 ? 0.55 + Math.random() * 0.35 : 0.52 + Math.random() * 0.72;
 }
 const geo = new THREE.BufferGeometry();
 geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
@@ -451,7 +451,7 @@ function applyTheme(key, instant = false) {
   for (let i = 0; i < N; i++) {
     const o = i * 3, rl = role[i];
     let c, b = 1;
-    if (rl === 0) { const m = Math.pow(rnd[i], 4); c = th.body.map((v, j) => v + (th.body2[j] - v) * m); b = 0.5 + 0.42 * rnd[i]; }
+    if (rl === 0) { const m = Math.pow(rnd[i], 4); c = th.body.map((v, j) => v + (th.body2[j] - v) * m); b = 0.56 + 0.4 * rnd[i]; }
     else if (rl === 4) { c = th.orn[ornK[i]]; b = 1; }
     else if (rl === 1) { c = th.ribbon; b = 0.95; }
     else if (rl === 2) { c = th.star; b = 1; }

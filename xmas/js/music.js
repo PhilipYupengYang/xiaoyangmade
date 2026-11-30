@@ -1,30 +1,29 @@
-// A small music box that plays "Silent Night" (Franz Gruber, 1818 — public domain), synthesized live with Web Audio.
-// No audio file, nothing copyrighted: just the melody + soft chords, with a little reverb so it sounds like a music box in a room.
+// A cheerful music-box "Jingle Bells" (James Lord Pierpont, 1857 — public domain), synthesized live with Web Audio.
+// No audio file, nothing copyrighted: melody on a music box, a bouncy bass, and little sleigh bells on the off-beats.
 
-const N = (name) => {               // 'G5' -> frequency
+const N = (name) => {               // 'E5' -> frequency
   const m = /^([A-G])(#?)(\d)$/.exec(name);
   const semis = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0);
   return 440 * Math.pow(2, (semis + (+m[3] - 4) * 12 - 9) / 12);
 };
 
-// melody in beats (3/4 time), one octave up so it rings like a music box
-const MELODY = [
-  ['G5', 1.5], ['A5', 0.5], ['G5', 1], ['E5', 3],
-  ['G5', 1.5], ['A5', 0.5], ['G5', 1], ['E5', 3],
-  ['D6', 2], ['D6', 1], ['B5', 3],
-  ['C6', 2], ['C6', 1], ['G5', 3],
-  ['A5', 2], ['A5', 1], ['C6', 1.5], ['B5', 0.5], ['A5', 1],
-  ['G5', 1.5], ['A5', 0.5], ['G5', 1], ['E5', 3],
-  ['A5', 2], ['A5', 1], ['C6', 1.5], ['B5', 0.5], ['A5', 1],
-  ['G5', 1.5], ['A5', 0.5], ['G5', 1], ['E5', 3],
-  ['D6', 2], ['D6', 1], ['F6', 1.5], ['D6', 0.5], ['B5', 1],
-  ['C6', 3], ['E6', 3],
-  ['C6', 1], ['G5', 1], ['E5', 1], ['G5', 1.5], ['F5', 0.5], ['D5', 1],
-  ['C5', 3], [null, 3],
+// chorus melody in beats (4/4)
+const A = [
+  ['E5', 1], ['E5', 1], ['E5', 2],
+  ['E5', 1], ['E5', 1], ['E5', 2],
+  ['E5', 1], ['G5', 1], ['C5', 1.5], ['D5', 0.5],
+  ['E5', 4],
+  ['F5', 1], ['F5', 1], ['F5', 1.5], ['F5', 0.5],
+  ['F5', 1], ['E5', 1], ['E5', 1], ['E5', 0.5], ['E5', 0.5],
 ];
-// one chord per bar (24 bars)
-const CHORDS = 'C C C C G G C C F F C C F F C C G G C C C G C C'.split(' ');
-const CHORD_NOTES = { C: ['C3', 'G3', 'E4'], G: ['G2', 'D3', 'B3'], F: ['F2', 'C3', 'A3'] };
+const MELODY = [
+  ...A, ['E5', 1], ['D5', 1], ['D5', 1], ['E5', 1], ['D5', 2], ['G5', 2],
+  ...A, ['G5', 1], ['G5', 1], ['F5', 1], ['D5', 1], ['C5', 4],
+];
+// one chord per bar (16 bars)
+const CHORDS = 'C C C C F C D G C C C C F C G C'.split(' ');
+const CHORD = { C: ['C3', 'G3', 'E4', 'G4'], F: ['F2', 'C3', 'A3', 'C4'], G: ['G2', 'D3', 'B3', 'D4'], D: ['D3', 'A3', 'F#4', 'A4'] };
+const BPM = 128;
 
 export class MusicBox {
   constructor() { this.on = false; this.ctx = null; this.timer = null; }
@@ -35,66 +34,82 @@ export class MusicBox {
       if (!AC) return false;
       const ctx = this.ctx = new AC();
       this.master = ctx.createGain(); this.master.gain.value = 0.0001;
-      // reverb: a short noise impulse that fades out
-      const len = ctx.sampleRate * 2.6, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+      const len = ctx.sampleRate * 1.8, ir = ctx.createBuffer(2, len, ctx.sampleRate);   // small-room reverb
       for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
       const verb = ctx.createConvolver(); verb.buffer = ir;
-      const wet = ctx.createGain(); wet.gain.value = 0.32;
+      const wet = ctx.createGain(); wet.gain.value = 0.22;
       this.bus = ctx.createGain();
       this.bus.connect(this.master); this.bus.connect(verb); verb.connect(wet); wet.connect(this.master);
       this.master.connect(ctx.destination);
+      const nlen = ctx.sampleRate * 0.25; this.noise = ctx.createBuffer(1, nlen, ctx.sampleRate);   // for the sleigh bells
+      const nd = this.noise.getChannelData(0); for (let i = 0; i < nlen; i++) nd[i] = Math.random() * 2 - 1;
     }
     this.ctx.resume?.();
     this.on = true;
     const now = this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(now);
-    this.master.gain.setTargetAtTime(0.55, now, 0.6);
-    if (!this.timer) { this.t = now + 0.15; this.i = 0; this.beat = 0; this.timer = setInterval(() => this._schedule(), 120); this._schedule(); }
+    this.master.gain.setTargetAtTime(0.5, now, 0.4);
+    if (!this.timer) { this.t = now + 0.15; this.i = 0; this.beat = 0; this.timer = setInterval(() => this._schedule(), 100); this._schedule(); }
     return true;
   }
 
   stop() {
     if (!this.ctx) return;
     this.on = false;
-    const now = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(0.0001, now, 0.25);
+    this.master.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.2);
     clearInterval(this.timer); this.timer = null;
   }
 
   toggle() { return this.on ? (this.stop(), false) : this.start(); }
-
   suspend() { this.ctx?.suspend?.(); }
   resume() { if (this.on) this.ctx?.resume?.(); }
 
   _schedule() {
-    const ctx = this.ctx, spb = 60 / 84;                       // flowing but still tender
-    while (this.t < ctx.currentTime + 0.6) {
+    const ctx = this.ctx, spb = 60 / BPM;
+    while (this.t < ctx.currentTime + 0.5) {
       const [note, beats] = MELODY[this.i];
-      if (this.beat % 3 === 0) {                                 // a soft chord at the start of each bar
-        const bar = Math.floor(this.beat / 3) % CHORDS.length;
-        CHORD_NOTES[CHORDS[bar]].forEach((n, k) => this._pad(N(n), this.t + k * 0.09, 0.05));
+      // accompaniment for every beat this note covers (bass on 1 & 3, chord on 2 & 4, sleigh bells on the off-beats)
+      for (let b = Math.ceil(this.beat - 1e-6); b < this.beat + beats - 1e-6; b++) {
+        const at = this.t + (b - this.beat) * spb, bar = Math.floor(b / 4) % CHORDS.length, inBar = b % 4, ch = CHORD[CHORDS[bar]];
+        if (inBar === 0 || inBar === 2) this._bass(N(ch[inBar === 0 ? 0 : 1]), at);
+        else { this._pluck(N(ch[2]), at, 0.045); this._pluck(N(ch[3]), at, 0.04); }
+        this._jingle(at + spb * 0.5, inBar === 3 ? 0.06 : 0.035);
       }
-      if (note) this._bell(N(note), this.t, 0.16);
+      if (note) this._bell(N(note), this.t, 0.15);
       this.t += beats * spb; this.beat += beats; this.i++;
-      if (this.i >= MELODY.length) { this.i = 0; this.beat = 0; this.t += spb * 1.5; }
+      if (this.i >= MELODY.length) { this.i = 0; this.beat = 0; }
     }
   }
 
-  _bell(f, t, vol) {                                            // music-box tine: sine + a few bright partials, quick decay
+  _bell(f, t, vol) {                                            // music-box tine
     const ctx = this.ctx, g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
     g.connect(this.bus);
-    [[1, 1], [2.01, 0.28], [3.98, 0.12], [5.4, 0.05]].forEach(([m, a]) => {
+    [[1, 1], [2.01, 0.3], [3.98, 0.12], [5.4, 0.05]].forEach(([m, a]) => {
       const o = ctx.createOscillator(), og = ctx.createGain();
       o.type = 'sine'; o.frequency.value = f * m; og.gain.value = a;
-      o.connect(og); og.connect(g); o.start(t); o.stop(t + 2.5);
+      o.connect(og); og.connect(g); o.start(t); o.stop(t + 1.5);
     });
   }
 
-  _pad(f, t, vol) {                                             // soft low notes under the melody
+  _pluck(f, t, vol) {                                           // short chord notes
     const ctx = this.ctx, g = ctx.createGain(), o = ctx.createOscillator();
     o.type = 'triangle'; o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
-    o.connect(g); g.connect(this.bus); o.start(t); o.stop(t + 3.3);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    o.connect(g); g.connect(this.bus); o.start(t); o.stop(t + 0.4);
+  }
+
+  _bass(f, t) {                                                 // bouncy bass
+    const ctx = this.ctx, g = ctx.createGain(), o = ctx.createOscillator();
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    o.connect(g); g.connect(this.bus); o.start(t); o.stop(t + 0.5);
+  }
+
+  _jingle(t, vol) {                                             // sleigh bells: a bright little burst of filtered noise
+    const ctx = this.ctx, src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = this.noise; bp.type = 'bandpass'; bp.frequency.value = 7500; bp.Q.value = 1.2;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    src.connect(bp); bp.connect(g); g.connect(this.bus); src.start(t); src.stop(t + 0.2);
   }
 }
