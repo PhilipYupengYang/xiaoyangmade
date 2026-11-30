@@ -132,7 +132,7 @@ scene.add(group);
 
 // ornaments: real decorations — shaded balls, gold stars, candy canes, bells, snowflakes — plus presents under the tree.
 // Each is one sprite drawn with a small shape function in the shader. They fade in once the tree is finished.
-const ornU = { uScale: uniforms.uScale, uPR: uniforms.uPR, uTime: uniforms.uTime, uOrn: { value: 0 } };
+const ornU = { uScale: uniforms.uScale, uPR: uniforms.uPR, uTime: uniforms.uTime, uOrn: { value: 0 }, uFlare: { value: 0 } };
 const ON_TREE = isMobile ? 64 : 96, GIFTS = 7, ORN = ON_TREE + GIFTS;
 const ornPos = new Float32Array(ORN * 3), ornCol = new Float32Array(ORN * 3), ornSize = new Float32Array(ORN), ornType = new Float32Array(ORN), ballK = new Uint8Array(ORN);
 const TYPES = [0, 0, 0, 0, 1, 2, 3, 0, 5, 1, 2, 3, 0, 5];               // 0 ball, 1 star, 2 candy cane, 3 bell, 5 snowflake
@@ -218,19 +218,105 @@ const flareGeo = new THREE.BufferGeometry();
 flareGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, Y0 + H + 0.7, 0]), 3));
 const flare = new THREE.Points(flareGeo, new THREE.ShaderMaterial({
   uniforms: ornU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  vertexShader: `uniform float uScale, uPR; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0);
-      gl_PointSize = min(22.0 * uScale * uPR / -mv.z, 512.0); gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `uniform float uOrn, uTime;
+  vertexShader: `uniform float uScale, uPR, uFlare; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = min(22.0 * (0.8 + 0.35 * min(uFlare, 3.0)) * uScale * uPR / -mv.z, 700.0); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform float uFlare, uTime;
     void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float d = length(p);
       float rays = exp(-abs(p.x) * 55.0) * exp(-abs(p.y) * 2.2) + exp(-abs(p.y) * 55.0) * exp(-abs(p.x) * 2.2);
       vec2 q = vec2(p.x + p.y, p.x - p.y) * 0.7071;
       rays += 0.45 * (exp(-abs(q.x) * 70.0) * exp(-abs(q.y) * 4.0) + exp(-abs(q.y) * 70.0) * exp(-abs(q.x) * 4.0));
       float glow = exp(-d * 6.0) * 0.7;
-      float a = (rays + glow) * smoothstep(1.0, 0.6, d) * uOrn * (0.85 + 0.15 * sin(uTime * 2.6));
+      float a = (rays + glow) * smoothstep(1.0, 0.6, d) * uFlare * (0.85 + 0.15 * sin(uTime * 2.6));
       gl_FragColor = vec4(vec3(1.0, 0.97, 0.9) * a, a); }`,
 }));
 flare.frustumCulled = false;
 group.add(flare);
+
+// ---------- sparks: comet trail, falling sparkler bits, star burst, fireworks ----------
+const FXN = isMobile ? 1000 : 1600;
+const fxP = new Float32Array(FXN * 3), fxV = new Float32Array(FXN * 3), fxC = new Float32Array(FXN * 3), fxA = new Float32Array(FXN), fxS = new Float32Array(FXN);
+const fxLife = new Float32Array(FXN), fxMax = new Float32Array(FXN), fxS0 = new Float32Array(FXN), fxG = new Float32Array(FXN);
+let fxHead = 0;
+const fxGeo = new THREE.BufferGeometry();
+fxGeo.setAttribute('position', new THREE.BufferAttribute(fxP, 3).setUsage(THREE.DynamicDrawUsage));
+fxGeo.setAttribute('color', new THREE.BufferAttribute(fxC, 3).setUsage(THREE.DynamicDrawUsage));
+fxGeo.setAttribute('aAlpha', new THREE.BufferAttribute(fxA, 1).setUsage(THREE.DynamicDrawUsage));
+fxGeo.setAttribute('aSize', new THREE.BufferAttribute(fxS, 1).setUsage(THREE.DynamicDrawUsage));
+const fx = new THREE.Points(fxGeo, new THREE.ShaderMaterial({
+  uniforms: { uScale: uniforms.uScale, uPR: uniforms.uPR }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: `attribute vec3 color; attribute float aAlpha, aSize; uniform float uScale, uPR; varying vec3 vC; varying float vA;
+    void main(){ vC = color; vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = aAlpha > 0.0 ? min(aSize * uScale * uPR / -mv.z, 48.0 * uPR) : 0.0; gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `varying vec3 vC; varying float vA;
+    void main(){ float d = length(gl_PointCoord - 0.5); float a = 1.0 - smoothstep(0.0, 0.5, d); a = a * a;
+      vec3 c = vC + vec3(1.0) * smoothstep(0.18, 0.0, d) * 0.8; gl_FragColor = vec4(c, a * vA); }`,
+}));
+fx.frustumCulled = false;
+scene.add(fx);
+function emit(x, y, z, vx, vy, vz, life, size, r, g, b, grav = 0) {
+  const i = fxHead, o = i * 3; fxHead = (fxHead + 1) % FXN;
+  fxP[o] = x; fxP[o + 1] = y; fxP[o + 2] = z; fxV[o] = vx; fxV[o + 1] = vy; fxV[o + 2] = vz;
+  fxC[o] = r; fxC[o + 1] = g; fxC[o + 2] = b; fxLife[i] = fxMax[i] = life; fxS0[i] = size; fxG[i] = grav;
+}
+function fxTick(dt) {
+  const drag = Math.exp(-dt * 1.6);
+  for (let i = 0; i < FXN; i++) {
+    const o = i * 3;
+    if (fxLife[i] <= 0) { fxA[i] = 0; continue; }
+    fxLife[i] -= dt;
+    fxV[o] *= drag; fxV[o + 1] = fxV[o + 1] * drag - fxG[i] * dt; fxV[o + 2] *= drag;
+    fxP[o] += fxV[o] * dt; fxP[o + 1] += fxV[o + 1] * dt; fxP[o + 2] += fxV[o + 2] * dt;
+    const a = Math.max(0, fxLife[i] / fxMax[i]);
+    fxA[i] = Math.pow(a, 1.3); fxS[i] = fxS0[i] * (0.35 + 0.65 * a);
+  }
+  fxGeo.attributes.position.needsUpdate = true; fxGeo.attributes.aAlpha.needsUpdate = true;
+  fxGeo.attributes.aSize.needsUpdate = true; fxGeo.attributes.color.needsUpdate = true;
+}
+function toWorld(x, y, z, out) { const c = Math.cos(rotY), s2 = Math.sin(rotY); out[0] = x * c + z * s2; out[1] = y; out[2] = -x * s2 + z * c; return out; }
+let cometLast = null, burstDone = false, fwNext = 0;
+const FW_T = [9.0, 10.1, 11.4, 12.6];
+const cTmp = [0, 0, 0], cHead = [0, 0, 0];
+function cometTick(el, dt) {
+  let have = false;
+  if (el >= COMET_IN[0] && el < COMET_IN[1]) {                      // fly in from the upper-left sky, swooping down to the base
+    const s1 = (el - COMET_IN[0]) / (COMET_IN[1] - COMET_IN[0]), e = s1 * s1 * (3 - 2 * s1);
+    ribbonPoint(0, cTmp, 0); toWorld(cTmp[0], cTmp[1], cTmp[2], cTmp);
+    const S = [-visW * 0.75, 15, -12], C = [-4, 15, 9], q = 1 - e;
+    for (let k = 0; k < 3; k++) cHead[k] = q * q * S[k] + 2 * q * e * C[k] + e * e * cTmp[k];
+    have = true;
+  } else if (el >= COMET_UP[0] && el < COMET_UP[1]) {               // spiral up, drawing the light ribbon
+    const u = (el - COMET_UP[0]) / (COMET_UP[1] - COMET_UP[0]);
+    ribbonPoint(u, cTmp, 0); toWorld(cTmp[0], cTmp[1], cTmp[2], cHead); have = true;
+  }
+  if (have) {
+    const L = cometLast || cHead.slice();
+    const dist = Math.hypot(cHead[0] - L[0], cHead[1] - L[1], cHead[2] - L[2]), n = Math.min(16, Math.max(1, Math.ceil(dist / 0.1)));
+    for (let k = 1; k <= n; k++) {
+      const f = k / n, x = L[0] + (cHead[0] - L[0]) * f, y = L[1] + (cHead[1] - L[1]) * f, z = L[2] + (cHead[2] - L[2]) * f;
+      emit(x, y, z, (rand() - 0.5) * 0.5, (rand() - 0.5) * 0.5, (rand() - 0.5) * 0.5, 0.45 + rand() * 0.5, 1.5 + rand() * 1.2, 1, 0.88, 0.62);
+    }
+    if (rand() < 0.7) emit(cHead[0], cHead[1], cHead[2], (rand() - 0.5) * 3, rand() * 1.5, (rand() - 0.5) * 3, 0.9 + rand() * 0.6, 1.1, 1, 0.78, 0.35, 5); // sparkler bits falling
+    emit(cHead[0], cHead[1], cHead[2], 0, 0, 0, 0.06, 7.5, 1, 1, 1);                // bright head
+    cometLast = cHead.slice();
+  }
+  if (!burstDone && el >= COMET_UP[1]) {                             // burst into the star at the top
+    burstDone = true; flareFlash = 2.4;
+    const sy = Y0 + H + 0.7;
+    for (let k = 0; k < 220; k++) {
+      const a = rand() * Math.PI * 2, u = rand() * 2 - 1, sp = 3 + rand() * 6, sq = Math.sqrt(1 - u * u);
+      emit(0, sy, 0, Math.cos(a) * sq * sp, u * sp, Math.sin(a) * sq * sp, 0.9 + rand() * 0.9, 1.4 + rand(), 1, 0.92, 0.7, 2.5);
+    }
+  }
+  while (fwNext < FW_T.length && el >= FW_T[fwNext]) {               // a few fireworks in the sky
+    const side = fwNext % 2 ? 1 : -1, cx = side * (visW * 0.28 + rand() * visW * 0.1), cy = 5 + rand() * 6, cz = -8 - rand() * 6;
+    const pal = [[1, 0.45, 0.55], [0.55, 0.8, 1], [1, 0.85, 0.4], [0.6, 1, 0.75]][fwNext % 4];
+    for (let k = 0; k < 150; k++) {
+      const a = rand() * Math.PI * 2, u = rand() * 2 - 1, sp = 5 + rand() * 2.5, sq = Math.sqrt(1 - u * u);
+      emit(cx, cy, cz, Math.cos(a) * sq * sp, u * sp, Math.sin(a) * sq * sp, 1.3 + rand() * 0.7, 1.6 + rand() * 0.8, pal[0], pal[1], pal[2], 2.2);
+    }
+    fwNext++;
+  }
+}
 
 // ---------- shapes ----------
 const rand = Math.random;
@@ -336,10 +422,12 @@ function setName() {
 }
 const SHAPES = { tree: setTree, dust: setDust, scatter: setScatter, heart: setHeart, name: setName };
 let shape = 'dust', shapeT = 0, building = false;
-const INTRO_DRAW = 7, INTRO_BACK = [6.6, 10.2]; // ribbon is drawn over 7 s while the camera rides along it; then the camera pulls back
+const COMET_IN = [0.2, 2.3], COMET_UP = [2.3, 8.0]; // a shooting star flies in, then spirals up drawing the light ribbon; at the top it bursts into the star
+const spawned = new Uint8Array(N);
 function setShape(s, build = false) {
   if (!SHAPES[s]) return;
   shape = s; shapeT = clock; building = build;
+  if (build) { cometLast = null; burstDone = false; fwNext = 0; }
   SHAPES[s]();
   for (let i = 0; i < N; i++) {
     via[i] = 0;
@@ -348,7 +436,8 @@ function setShape(s, build = false) {
       via[i] = 1; viaY[i] = Y0 + u * (H + 0.6); delay[i] = 0.2 + u * 3.2; viaEnd[i] = 4.6 + u * 2.6 + rand() * 0.6;
       continue;
     }
-    delay[i] = build ? (role[i] === 3 ? rand() * 3 : role[i] === 2 ? 14 + rand() * 0.8 : role[i] === 1 ? 0.3 + ribU[i] * INTRO_DRAW : 7.2 + Math.max(0, (tgt[i * 3 + 1] - Y0) / H) * 6.5 + rand() * 1.2)
+    spawned[i] = 0;
+    delay[i] = build ? (role[i] === 3 ? rand() * 1.5 : role[i] === 2 ? COMET_UP[1] + rand() * 0.15 : role[i] === 1 ? COMET_UP[0] + ribU[i] * (COMET_UP[1] - COMET_UP[0]) : COMET_UP[0] + 0.3 + Math.max(0, (tgt[i * 3 + 1] - Y0) / H) * 5.6 + rand() * 0.9)
       : rand() * (s === 'scatter' ? 0.15 : 0.45);
   }
   updateBar();
@@ -658,7 +747,7 @@ function openMaker() {
   chips.innerHTML = THEME_KEYS.map((k) => `<button class="chip" data-k="${k}"><i style="background:${THEMES[k].dot}"></i>${THEMES[k].name}</button>`).join('');
   chips.addEventListener('click', (e) => { const k = e.target.closest('.chip')?.dataset.k; if (k) applyTheme(k); });
   applyTheme(themeKey);
-  $('mPreview').onclick = () => { const l = buildLink(); if (l) location.href = l; };
+  $('mPreview').onclick = () => { const l = buildLink(); if (l) location.href = l + '&pv=1'; };
   $('mMake').onclick = () => {
     const l = buildLink(); if (!l) return;
     $('mLink').value = l; $('mOut').classList.remove('hidden');
@@ -668,6 +757,21 @@ function openMaker() {
     try { await navigator.clipboard.writeText(l); } catch { $('mLink').select(); document.execCommand('copy'); }
     toast('已复制！去微信粘贴发给 TA 吧 🎄');
   };
+  // came back from the preview with "就这样，生成链接": refill the form and make the link right away
+  if (params.get('mk')) {
+    try {
+      const g = dec(params.get('mk'));
+      $('mTo').value = g.t || ''; $('mMsg').value = g.m || ''; $('mFrom').value = g.f || '';
+      if (THEMES[g.c]) applyTheme(g.c);
+      if (!params.has('edit')) $('mMake').onclick();
+      setTimeout(() => $('mOut').scrollIntoView({ block: 'nearest' }), 50);
+    } catch {}
+  }
+}
+if (params.has('pv') && gift) {
+  $('pvBar').classList.remove('hidden');
+  $('pvEdit').onclick = () => { location.href = `${location.pathname}?mk=${params.get('g')}&edit=1`; };
+  $('pvMake').onclick = () => { location.href = `${location.pathname}?mk=${params.get('g')}`; };
 }
 
 // ---------- flow ----------
@@ -679,10 +783,10 @@ function begin() {
   $('gate').classList.add('hidden');
   setShape('tree', true);
   codeOn = true;
-  at(16, showGreeting);
-  if (TO || AUTO) at(17.5, startLetter);
+  at(10.5, showGreeting);
+  if (TO || AUTO) at(12, startLetter);
   if (!makerOpen) {
-    at(19, () => { $('bar').classList.remove('hidden'); updateBar(); if (!AUTO && (HAND || !isMobile)) $('handCta').classList.remove('hidden');
+    at(13.5, () => { $('bar').classList.remove('hidden'); updateBar(); if (!AUTO && (HAND || !isMobile)) $('handCta').classList.remove('hidden');
       hint(isMobile ? '点一下屏幕让树散开，再点一下聚回来' : '点一下让树散开 · 拖动可以转 · 试试 ✋ 手势'); });
     at(26, () => $('hint').style.opacity = '0.35');
   }
@@ -696,7 +800,7 @@ function begin() {
       at(b + 16, () => setShape('heart'));
       at(b + 20, () => { setShape('tree'); loop(7); });
     };
-    loop(28);
+    loop(21);
   }
 }
 
@@ -717,7 +821,7 @@ else if (gift && TO) {
 addEventListener('resize', () => { fit(); if (shape === 'name' || shape === 'heart') setShape(shape); });
 
 // ---------- loop ----------
-let last = performance.now(), slowT = 0, camIntro = false;
+let last = performance.now(), slowT = 0, flareBase = 0, flareFlash = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(DEBUG ? 1 : 0.1, (now - last) / 1000); last = now;
@@ -740,10 +844,10 @@ function step(dt) {
   group.rotation.y = rotY;
   const cr = Math.cos(-rotY), sr = Math.sin(-rotY);
   const el = clock - shapeT;
-  if (building && el > 21) building = false;
+  if (building && el > 16) building = false;
   const k = 1 - Math.exp(-dt * (shape === 'scatter' ? 3.2 : building ? 1.5 : 2.6)), kRib = 1 - Math.exp(-dt * 5.5);
   const sw = shape === 'tree' ? (building ? 1.1 : 0.6) : 0; // swirl: particles spiral in instead of flying straight
-  const flow = shape === 'tree' && !(building && el < 11);
+  const flow = shape === 'tree' && !(building && el < 9);
   const tmp = [0, 0, 0];
   for (let i = 0; i < N; i++) {
     if (el < delay[i]) continue;
@@ -759,29 +863,21 @@ function step(dt) {
     } else { tx = tgt[o]; ty = tgt[o + 1]; tz = tgt[o + 2]; }
     if (bb[i]) { const x = tx * cr + tz * sr, z = -tx * sr + tz * cr; tx = x; tz = z; }
     const dx = tx - pos[o], dz = tz - pos[o + 2];
-    if (building && role[i] === 1 && el < 11) { pos[o] += dx * kRib; pos[o + 1] += (ty - pos[o + 1]) * kRib; pos[o + 2] += dz * kRib; continue; } // the light line is 'drawn' quickly
+    if (building && (role[i] === 1 || role[i] === 2) && !spawned[i]) {   // ribbon/star bits appear right where the comet is
+      spawned[i] = 1; const j = role[i] === 2 ? 1.6 : 0.12;
+      pos[o] = tx + (rand() - 0.5) * j; pos[o + 1] = ty + (rand() - 0.5) * j; pos[o + 2] = tz + (rand() - 0.5) * j; continue;
+    }
+    if (building && role[i] === 1 && el < 9) { pos[o] += dx * kRib; pos[o + 1] += (ty - pos[o + 1]) * kRib; pos[o + 2] += dz * kRib; continue; }
     pos[o] += (dx - dz * sw) * k; pos[o + 1] += (ty - pos[o + 1]) * k * (building ? 0.8 : 1); pos[o + 2] += (dz + dx * sw) * k;
   }
   geo.attributes.position.needsUpdate = true;
-  // camera: during the opening, ride along the light ribbon as it spirals up, then pull back to the normal view
-  { const b = building ? Math.min(1, Math.max(0, (el - INTRO_BACK[0]) / (INTRO_BACK[1] - INTRO_BACK[0]))) : 1;
-    if (b < 1 || camIntro) {
-      camIntro = b < 1;
-      const u = Math.min(1, Math.max(0, (el - 0.3) / INTRO_DRAW)), e = u * u * (3 - 2 * u);
-      const headY = Y0 + 0.3 + u * (H - 1.4), rr = R * (1 - (headY - Y0) / H) + 9.5;
-      const ang = -1.2 + e * Math.PI * 2 * 1.35;                           // ~1.3 turns around the tree while rising
-      camTmp.set(Math.cos(ang) * rr, headY + 2.6 + (1 - u) * 1.5, Math.sin(ang) * rr);
-      ribbonPoint(u, tmp, 0);                                              // the tip of the line, in world space (tree rotates)
-      const cR = Math.cos(rotY), sR = Math.sin(rotY), hx = tmp[0] * cR + tmp[2] * sR, hz = -tmp[0] * sR + tmp[2] * cR;
-      lookTmp.set(hx * 0.65, headY + 0.3, hz * 0.65);
-      const bb2 = b * b * (3 - 2 * b);
-      camera.position.lerpVectors(camTmp, camDef, bb2);
-      lookAt.lerpVectors(lookTmp, lookDef, bb2);
-      camera.lookAt(lookAt);
-    }
-  }
-  { const want = shape === 'tree' && el > (building ? 15.5 : 1.6) ? 1 : 0;
-    ornU.uOrn.value += (want - ornU.uOrn.value) * (1 - Math.exp(-dt * (want ? 2.2 : 6))); }
+  if (building && shape === 'tree') cometTick(el, dt);
+  fxTick(dt);
+  { const want = shape === 'tree' && el > (building ? 8.7 : 1.6) ? 1 : 0;
+    ornU.uOrn.value += (want - ornU.uOrn.value) * (1 - Math.exp(-dt * (want ? 2.2 : 6)));
+    const wf = shape === 'tree' && el > (building ? COMET_UP[1] : 1.6) ? 1 : 0;
+    flareBase += (wf - flareBase) * (1 - Math.exp(-dt * (wf ? 4 : 6))); flareFlash *= Math.exp(-dt * 2.2);
+    ornU.uFlare.value = flareBase + flareFlash; }
   if (colorT > 0) {
     colorT -= dt; const kc = 1 - Math.exp(-dt * 4);
     for (let j = 0; j < N * 3; j++) col[j] += (colT[j] - col[j]) * kc;

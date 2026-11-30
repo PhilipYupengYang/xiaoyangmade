@@ -86,6 +86,11 @@ body.clean #handCta { bottom: 40px; }
 #toast { position: fixed; left: 50%; top: 40%; transform: translate(-50%,-50%); background: rgba(0,0,0,.75); padding: 12px 18px;
   border-radius: 12px; font-size: 14px; max-width: 86vw; text-align: center; z-index: 9; line-height: 1.6; }
 
+/* preview mode: jump straight to the link */
+#pvBar { position: fixed; left: 50%; transform: translateX(-50%); top: calc(14px + env(safe-area-inset-top)); z-index: 7; display: flex; gap: 8px; }
+#pvBar button { font-size: 14px; padding: 10px 16px; white-space: nowrap; background: rgba(10,12,24,.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+#pvBar button.primary { background: linear-gradient(135deg, #ff6f91, #ffb36b); box-shadow: 0 6px 20px rgba(255,120,120,.35); }
+
 /* clean recording mode */
 body.clean #bar, body.clean #hint { display: none !important; }
 /* filming: keep the camera running but hide its preview + the mouse */
