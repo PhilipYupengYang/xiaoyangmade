@@ -1,6 +1,6 @@
 import {
 	Clock,
-	HalfFloatType,
+	HalfFloatType, UnsignedByteType,
 	NoBlending,
 	Vector2,
 	WebGLRenderTarget

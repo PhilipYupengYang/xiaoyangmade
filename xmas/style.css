@@ -110,6 +110,10 @@ body.clean, body.clean #scene { cursor: none; }
   #hint { bottom: calc(74px + env(safe-area-inset-bottom)); font-size: 12px; padding: 0 12px; }
   #greet { bottom: calc(104px + env(safe-area-inset-bottom)); }
   #handCta { bottom: calc(100px + env(safe-area-inset-bottom)); font-size: 14px; padding: 11px 18px; white-space: nowrap; }
+  /* camera preview: small, top-right, out of the way of the text */
+  #cam { width: 92px; right: 10px; top: calc(10px + env(safe-area-inset-top)); bottom: auto; border-radius: 10px; }
+  #camLabel { font-size: 9px; line-height: 16px; height: auto; min-height: 16px; padding: 2px 3px; white-space: normal; }
+  #cam canvas { height: calc(100% - 20px); }
   .merry { font-size: clamp(36px, 9vw, 112px); }
   .to { font-size: clamp(16px, 4.2vw, 46px); }
   #letter { font-size: clamp(13px, 3.3vw, 36px) !important; }

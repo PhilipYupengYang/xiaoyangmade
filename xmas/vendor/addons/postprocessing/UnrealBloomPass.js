@@ -1,7 +1,7 @@
 import {
 	AdditiveBlending,
 	Color,
-	HalfFloatType,
+	HalfFloatType, UnsignedByteType,
 	MeshBasicMaterial,
 	ShaderMaterial,
 	UniformsUtils,
