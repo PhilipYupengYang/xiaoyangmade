@@ -86,6 +86,13 @@ body.clean #handCta { bottom: 40px; }
 #toast { position: fixed; left: 50%; top: 40%; transform: translate(-50%,-50%); background: rgba(0,0,0,.75); padding: 12px 18px;
   border-radius: 12px; font-size: 14px; max-width: 86vw; text-align: center; z-index: 9; line-height: 1.6; }
 
+/* music on/off */
+#musicBtn { position: fixed; right: 14px; top: calc(14px + env(safe-area-inset-top)); z-index: 6; width: 40px; height: 40px; padding: 0; border-radius: 50%;
+  font-size: 18px; background: rgba(10,12,24,.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: spinSlow 6s linear infinite; }
+#musicBtn.off { animation: none; opacity: .7; }
+@keyframes spinSlow { to { transform: rotate(360deg); } }
+body.clean #musicBtn { display: none; }
+
 /* preview mode: jump straight to the link */
 #pvBar { position: fixed; left: 50%; transform: translateX(-50%); top: calc(14px + env(safe-area-inset-top)); z-index: 7; display: flex; gap: 8px; }
 #pvBar button { font-size: 14px; padding: 10px 16px; white-space: nowrap; background: rgba(10,12,24,.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
@@ -116,7 +123,7 @@ body.clean, body.clean #scene { cursor: none; }
   #greet { bottom: calc(104px + env(safe-area-inset-bottom)); }
   #handCta { bottom: calc(100px + env(safe-area-inset-bottom)); font-size: 14px; padding: 11px 18px; white-space: nowrap; }
   /* camera preview: small, top-right, out of the way of the text */
-  #cam { width: 92px; right: 10px; top: calc(10px + env(safe-area-inset-top)); bottom: auto; border-radius: 10px; }
+  #cam { width: 92px; right: 10px; top: calc(62px + env(safe-area-inset-top)); bottom: auto; border-radius: 10px; }
   #camLabel { font-size: 9px; line-height: 16px; height: auto; min-height: 16px; padding: 2px 3px; white-space: normal; }
   #cam canvas { height: calc(100% - 20px); }
   .merry { font-size: clamp(36px, 9vw, 112px); }
