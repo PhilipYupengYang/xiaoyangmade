@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { MusicBox } from './music.js?v=20261130m';
+import { MusicBox } from './music.js?v=20261130n';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -115,18 +115,18 @@ const pMat = new THREE.ShaderMaterial({
 });
 
 // ---------- tree particles ----------
-const N = isMobile ? 15000 : 24000;
+const N = isMobile ? 20000 : 32000;
 const pos = new Float32Array(N * 3), tgt = new Float32Array(N * 3), col = new Float32Array(N * 3), colT = new Float32Array(N * 3);
 const size = new Float32Array(N), phase = new Float32Array(N), delay = new Float32Array(N);
 const via = new Uint8Array(N), viaY = new Float32Array(N), viaEnd = new Float32Array(N); // build: first gather into a vertical line
 const role = new Uint8Array(N), bb = new Uint8Array(N), rnd = new Float32Array(N), ribU = new Float32Array(N), ornK = new Uint8Array(N);
 // roles: 0 body, 1 ribbon, 2 star, 3 ground rings, 4 ornament
-const cut = [0.62, 0.64, 0.80, 0.83, 1.0]; // body | orn | ribbon | star | rings
+const cut = [0.70, 0.715, 0.845, 0.865, 1.0]; // body | orn | ribbon | star | rings
 for (let i = 0; i < N; i++) {
   const f = i / N;
   role[i] = f < cut[0] ? 0 : f < cut[1] ? 4 : f < cut[2] ? 1 : f < cut[3] ? 2 : 3;
   rnd[i] = Math.random(); phase[i] = Math.random(); ribU[i] = Math.random(); ornK[i] = (Math.random() * 3) | 0;
-  size[i] = role[i] === 4 ? 1.8 + Math.random() * 0.8 : role[i] === 2 ? 1.1 : role[i] === 1 ? 0.95 : role[i] === 3 ? 0.55 + Math.random() * 0.35 : 0.45 + Math.random() * 0.65;
+  size[i] = role[i] === 4 ? 1.8 + Math.random() * 0.8 : role[i] === 2 ? 1.1 : role[i] === 1 ? 0.95 : role[i] === 3 ? 0.55 + Math.random() * 0.35 : 0.5 + Math.random() * 0.62;
 }
 const geo = new THREE.BufferGeometry();
 geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
