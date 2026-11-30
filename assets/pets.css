@@ -1,0 +1,89 @@
+/* 从 桌面宠物/desktop-pet/renderer/pet.css 复制的 SVG 动画（首页吉祥物用） */
+/* SVG 部件的变换原点 */
+.pet-svg g, .pet-svg .foot, .pet-svg .h { transform-box: fill-box; transform-origin: center; }
+.ear-l { transform-origin: bottom center; }
+.ear-r { transform-origin: bottom center; }
+.arm { transition: transform .25s; }
+
+/* 表情切换 */
+.eyes, .mouth, .x { display: none; }
+.mood-normal .e-normal, .mood-normal .m-normal { display: inline; }
+.mood-remind .e-remind, .mood-remind .m-remind, .mood-remind .x-sweat { display: inline; }
+.mood-angry .e-angry, .mood-angry .m-angry, .mood-angry .x-anger { display: inline; }
+.mood-happy .e-happy, .mood-happy .m-happy, .mood-happy .x-hearts { display: inline; }
+.mood-sleep .e-sleep, .mood-sleep .m-sleep, .mood-sleep .x-zzz { display: inline; }
+.mood-angry .body { filter: saturate(1.25); }
+
+/* 眨眼 */
+.blink { animation: blink 4.2s infinite; }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+
+/* 耳朵轻轻晃 */
+.ear-l { animation: earL 3.4s ease-in-out infinite; }
+.ear-r { animation: earR 3.4s ease-in-out infinite; }
+@keyframes earL { 0%, 80%, 100% { transform: rotate(0); } 88% { transform: rotate(-8deg); } }
+@keyframes earR { 0%, 80%, 100% { transform: rotate(0); } 90% { transform: rotate(8deg); } }
+
+/* 呼吸 */
+.bob { animation: breathe 2.6s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.02, .98) translateY(1px); } }
+
+/* 走路 / 跑步 */
+.anim-walk .fl { animation: step .42s ease-in-out infinite; }
+.anim-walk .fr { animation: step .42s ease-in-out infinite .21s; }
+.anim-walk .bob { animation: walkbob .42s ease-in-out infinite; }
+.anim-run .fl { animation: step .2s ease-in-out infinite; }
+.anim-run .fr { animation: step .2s ease-in-out infinite .1s; }
+.anim-run .bob { animation: walkbob .2s ease-in-out infinite; }
+.anim-run .hop { transform: rotate(6deg); }
+@keyframes step { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes walkbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+
+/* 被拎起来 / 掉下来 */
+.anim-drag .hop { animation: dangle .5s ease-in-out infinite; }
+.anim-drag .foot { transform: translateY(4px); }
+@keyframes dangle { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+.anim-fall .arm-l { transform: translate(-2px, -20px); }
+.anim-fall .arm-r { transform: translate(2px, -20px); }
+
+/* 提醒：挥手 */
+.mood-remind .arm-r { animation: wave .35s ease-in-out infinite; }
+@keyframes wave { 0%, 100% { transform: translate(-2px, -26px) rotate(-20deg); } 50% { transform: translate(-2px, -26px) rotate(20deg); } }
+.mood-remind.anim-idle .hop { animation: bounce .6s ease-in-out infinite; }
+@keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+/* 生气：跺脚抖动 */
+.mood-angry.anim-idle .hop { animation: shake .25s linear infinite; }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+.mood-angry .arm-l { transform: translate(4px, 3px); }
+.mood-angry .arm-r { transform: translate(-4px, 3px); }
+
+/* 开心：跳 */
+.mood-happy.anim-idle .hop, .mood-happy.anim-walk .hop { animation: jump .55s cubic-bezier(.3,.7,.4,1) infinite; }
+@keyframes jump { 0%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.08, .92); } 50% { transform: translateY(-16px) scale(.96, 1.04); } }
+.mood-happy .arm-l { transform: translate(-1px, -22px); }
+.mood-happy .arm-r { transform: translate(1px, -22px); }
+.h { animation: floatUp 1.4s ease-out infinite; }
+.h2 { animation-delay: .6s; }
+@keyframes floatUp { 0% { transform: translateY(6px) scale(.6); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-14px) scale(1); opacity: 0; } }
+
+/* 睡觉 */
+.mood-sleep .bob { animation: breathe 3.6s ease-in-out infinite; }
+.z { animation: zfloat 2.4s ease-in-out infinite; opacity: 0; }
+.z2 { animation-delay: .8s; } .z3 { animation-delay: 1.6s; }
+@keyframes zfloat { 0% { opacity: 0; transform: translateY(4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+.mood-sleep .arm { transform: translateY(2px); }
+
+/* 高等级光环 */
+.sk { animation: twinkle 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.sk2 { animation-delay: .6s; } .sk3 { animation-delay: 1.2s; }
+@keyframes twinkle { 0%, 100% { opacity: .2; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.1); } }
+.aura-glow { animation: glow 2.4s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+/* 升级特效 */
+#stage.levelup #pet { animation: lvpop 1.2s ease-out; }
+@keyframes lvpop { 0% { transform: scale(1); filter: brightness(1); } 30% { transform: scale(1.25); filter: brightness(1.4) drop-shadow(0 0 12px #ffd23f); } 100% { transform: scale(1); filter: brightness(1); } }
+#lvtag { position: absolute; left: 168px; bottom: 98px; font: 700 10px/1 -apple-system, "PingFang SC", sans-serif;
+  color: #fff; background: #ff8fa3; border-radius: 999px; padding: 3px 7px; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
+#stage.hover #lvtag { opacity: .95; }
