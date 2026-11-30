@@ -67,7 +67,7 @@ export class MusicBox {
   resume() { if (this.on) this.ctx?.resume?.(); }
 
   _schedule() {
-    const ctx = this.ctx, spb = 60 / 66;                       // gentle tempo
+    const ctx = this.ctx, spb = 60 / 84;                       // flowing but still tender
     while (this.t < ctx.currentTime + 0.6) {
       const [note, beats] = MELODY[this.i];
       if (this.beat % 3 === 0) {                                 // a soft chord at the start of each bar
