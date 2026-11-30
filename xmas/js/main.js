@@ -25,9 +25,9 @@ let gift = null;
 try { if (params.get('g')) gift = dec(params.get('g')); } catch { gift = null; }
 if (!gift && params.get('to')) gift = { t: params.get('to'), m: params.get('msg') || '', f: params.get('from') || '', c: params.get('c') };
 const clip = (s, n) => String(s || '').trim().slice(0, n);
-const TO = gift ? clip(gift.t, 8) : '';
-const FROM = gift ? clip(gift.f, 8) : '';
-const MSG = gift ? clip(gift.m, 80) : '';
+const TO = gift ? clip(gift.t, 40) : '';
+const FROM = gift ? clip(gift.f, 30) : '';
+const MSG = gift ? clip(gift.m, 300) : '';
 const DEFAULT_MSG = '圣诞快乐！\n愿这个冬天，\n好运和你撞个满怀。';
 
 // ---------- themes ----------
@@ -53,7 +53,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.setClearColor(0x03040a, 1);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 400);
-const lookAt = new THREE.Vector3();
+const lookAt = new THREE.Vector3(), camDef = new THREE.Vector3(), lookDef = new THREE.Vector3(), camTmp = new THREE.Vector3(), lookTmp = new THREE.Vector3();
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.8, 0.28, 0.45);
@@ -74,6 +74,7 @@ function fit() {
   const tx = 0;
   camera.position.set(tx, ty + 2.6, z);
   lookAt.set(tx, ty, 0);
+  camDef.copy(camera.position); lookDef.copy(lookAt);
   camera.lookAt(lookAt);
   camera.aspect = aspect; camera.updateProjectionMatrix();
   renderer.setSize(w, h); composer.setSize(w, h); // composer also resizes the bloom at full retina resolution (a manual bloom.setSize(w,h) made it low-res = blocky squares on phones)
@@ -92,7 +93,7 @@ const pMat = new THREE.ShaderMaterial({
       vec4 mv = modelViewMatrix * vec4(p, 1.0);
       float tw = 0.65 + 0.35 * sin(uTime * (1.5 + aPhase * 2.5) + aPhase * 40.0);
       vA = tw; vColor = color * uBright;
-      gl_PointSize = aSize * uSizeMul * uScale * uPR * (0.85 + 0.3 * tw) / -mv.z;
+      gl_PointSize = min(aSize * uSizeMul * uScale * uPR * (0.85 + 0.3 * tw) / -mv.z, 26.0 * uPR);   // cap: no giant blobs when the camera is close
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: `
@@ -129,31 +130,85 @@ const group = new THREE.Group();
 group.add(points);
 scene.add(group);
 
-// ornaments: real little shaded balls hanging on the tree; they fade in once the tree is finished
+// ornaments: real decorations — shaded balls, gold stars, candy canes, bells, snowflakes — plus presents under the tree.
+// Each is one sprite drawn with a small shape function in the shader. They fade in once the tree is finished.
 const ornU = { uScale: uniforms.uScale, uPR: uniforms.uPR, uTime: uniforms.uTime, uOrn: { value: 0 } };
-const ORN = isMobile ? 46 : 70;
-const ornPos = new Float32Array(ORN * 3), ornCol = new Float32Array(ORN * 3), ornSize = new Float32Array(ORN), ballK = new Uint8Array(ORN);
+const ON_TREE = isMobile ? 64 : 96, GIFTS = 7, ORN = ON_TREE + GIFTS;
+const ornPos = new Float32Array(ORN * 3), ornCol = new Float32Array(ORN * 3), ornSize = new Float32Array(ORN), ornType = new Float32Array(ORN), ballK = new Uint8Array(ORN);
+const TYPES = [0, 0, 0, 0, 1, 2, 3, 0, 5, 1, 2, 3, 0, 5];               // 0 ball, 1 star, 2 candy cane, 3 bell, 5 snowflake
 for (let i = 0; i < ORN; i++) {
-  const t = 0.07 + Math.pow(Math.random(), 0.8) * 0.78, a = i * 2.39996 + Math.random() * 0.4, r = R * (1 - t) * 0.98 + 0.15;
-  ornPos[i * 3] = Math.cos(a) * r; ornPos[i * 3 + 1] = Y0 + t * H; ornPos[i * 3 + 2] = Math.sin(a) * r;
-  ornSize[i] = (3.4 + Math.random() * 1.6) * (1.15 - t * 0.5); ballK[i] = i % 4;
+  if (i < ON_TREE) {
+    const t = 0.06 + Math.pow(Math.random(), 0.85) * 0.8, a = i * 2.39996 + Math.random() * 0.4, r = R * (1 - t) * 0.97 + 0.18;
+    ornPos[i * 3] = Math.cos(a) * r; ornPos[i * 3 + 1] = Y0 + t * H; ornPos[i * 3 + 2] = Math.sin(a) * r;
+    const ty = TYPES[i % TYPES.length]; ornType[i] = ty;
+    ornSize[i] = (ty === 0 ? 4.4 + Math.random() * 1.6 : ty === 2 ? 7.2 : ty === 3 ? 6.4 : ty === 5 ? 5.8 : 6.0) * (1.2 - t * 0.5);
+  } else {                                                              // presents around the base
+    const j = i - ON_TREE, a = j / GIFTS * Math.PI * 2 + 0.4, r = R * 1.08 + (j % 2) * 1.1;
+    ornPos[i * 3] = Math.cos(a) * r; ornPos[i * 3 + 1] = Y0 + 0.2 + (j % 3) * 0.1; ornPos[i * 3 + 2] = Math.sin(a) * r;
+    ornType[i] = 4; ornSize[i] = 11 + (j % 3) * 2;
+  }
+  ballK[i] = i % 3;
 }
 const ornGeo = new THREE.BufferGeometry();
 ornGeo.setAttribute('position', new THREE.BufferAttribute(ornPos, 3));
 ornGeo.setAttribute('color', new THREE.BufferAttribute(ornCol, 3));
 ornGeo.setAttribute('aSize', new THREE.BufferAttribute(ornSize, 1));
+ornGeo.setAttribute('aType', new THREE.BufferAttribute(ornType, 1));
 const ornaments = new THREE.Points(ornGeo, new THREE.ShaderMaterial({
   uniforms: ornU, transparent: true, depthWrite: false,
-  vertexShader: `attribute vec3 color; attribute float aSize; uniform float uScale, uPR, uOrn; varying vec3 vColor;
-    void main(){ vColor = color; vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vertexShader: `attribute vec3 color; attribute float aSize; attribute float aType; uniform float uScale, uPR, uOrn; varying vec3 vColor; varying float vType;
+    void main(){ vColor = color; vType = aType; vec4 mv = modelViewMatrix * vec4(position, 1.0);
       gl_PointSize = aSize * uScale * uPR * (0.6 + 0.4 * uOrn) / -mv.z; gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `uniform float uOrn; varying vec3 vColor;
-    void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float r2 = dot(p, p); if (r2 > 1.0) discard;
-      vec3 nrm = vec3(p.x, -p.y, sqrt(1.0 - r2));
-      float diff = 0.28 + 0.72 * max(dot(nrm, normalize(vec3(-0.45, 0.55, 0.75))), 0.0);
-      float spec = pow(max(dot(nrm, normalize(vec3(-0.3, 0.45, 1.0))), 0.0), 28.0);
-      vec3 c = vColor * diff + vec3(1.0) * spec * 0.95 + vColor * 0.25 * pow(max(1.0 - nrm.z, 0.0), 3.0);
-      gl_FragColor = vec4(c, uOrn * (1.0 - smoothstep(0.8, 1.0, r2))); }`,
+  fragmentShader: `precision highp float; uniform float uOrn, uTime; varying vec3 vColor; varying float vType;
+    float seg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
+    void main(){
+      vec2 p = gl_PointCoord * 2.0 - 1.0; p.y = -p.y;
+      float m = 0.0; vec3 c = vColor; float shade = 0.82 + 0.28 * (p.y * 0.6 - p.x * 0.4);
+      int t = int(vType + 0.5);
+      if (t == 0) {                                   // glass ball with a cap
+        float r2 = dot(p, p); m = 1.0 - smoothstep(0.78, 0.86, r2);
+        vec3 n = vec3(p, sqrt(max(1.0 - r2, 0.0)));
+        float diff = 0.3 + 0.7 * max(dot(n, normalize(vec3(-0.45, 0.55, 0.75))), 0.0);
+        float spec = pow(max(dot(n, normalize(vec3(-0.3, 0.45, 1.0))), 0.0), 30.0);
+        c = vColor * diff + spec * 0.95;
+        float cap = step(abs(p.x), 0.18) * step(0.84, p.y) * step(p.y, 1.0); c = mix(c, vec3(0.85, 0.75, 0.45), cap); m = max(m, cap);
+      } else if (t == 1) {                            // gold five-point star
+        float a = atan(p.y, p.x) - 1.5708, r = length(p);
+        float rs = 0.4 + 0.52 * pow(abs(cos(2.5 * a)), 3.0);
+        m = 1.0 - smoothstep(rs - 0.05, rs + 0.02, r);
+        c = vec3(1.0, 0.8, 0.32) * (0.75 + 0.45 * (1.0 - r)) * shade + vec3(1.0, 0.95, 0.8) * 0.35 * smoothstep(0.35, 0.0, r);
+      } else if (t == 2) {                            // candy cane with red/white stripes
+        float d = seg(p, vec2(0.18, -0.9), vec2(0.18, 0.3));
+        vec2 q = p - vec2(-0.12, 0.3); float ad = abs(length(q) - 0.3); if (q.y < 0.0 && q.x < 0.0) ad = 1.0;
+        d = min(d, max(ad, -q.y * 10.0 + 0.0 * ad));
+        m = 1.0 - smoothstep(0.1, 0.14, d);
+        float stripe = step(0.5, fract((p.x + p.y) * 2.6));
+        c = mix(vec3(0.95, 0.95, 0.95), vec3(0.88, 0.1, 0.14), stripe) * shade;
+      } else if (t == 3) {                            // golden bell
+        float y = p.y; float w = mix(0.66, 0.2, smoothstep(-0.55, 0.45, y)) + 0.06 * smoothstep(-0.4, -0.6, y);
+        float body = step(abs(p.x), w) * step(-0.6, y) * step(y, 0.52);
+        float clap = 1.0 - smoothstep(0.1, 0.14, length(p - vec2(0.0, -0.72)));
+        float loop = 1.0 - smoothstep(0.03, 0.06, abs(length(p - vec2(0.0, 0.66)) - 0.12));
+        m = max(max(body, clap), loop);
+        c = vec3(1.0, 0.78, 0.3) * (0.6 + 0.6 * (1.0 - abs(p.x) / max(w, 0.1))) * shade + vec3(1.0) * 0.4 * pow(max(0.0, 1.0 - abs(p.x + 0.25) * 4.0), 3.0) * body;
+      } else if (t == 4) {                            // present with ribbon and bow
+        float box = step(abs(p.x), 0.62) * step(-0.75, p.y) * step(p.y, 0.3);
+        float lid = step(abs(p.x), 0.7) * step(0.3, p.y) * step(p.y, 0.48);
+        float bow = max(1.0 - smoothstep(0.13, 0.17, length(p - vec2(-0.17, 0.62))), 1.0 - smoothstep(0.13, 0.17, length(p - vec2(0.17, 0.62))));
+        m = max(max(box, lid), bow);
+        float rib = max(step(abs(p.x), 0.1) * step(p.y, 0.48), step(abs(p.y - 0.39), 0.05) * lid);
+        c = mix(vColor * (lid > 0.5 ? 1.12 : 0.92), vec3(1.0, 0.86, 0.45), max(rib, bow)) * shade;
+      } else {                                        // snowflake
+        float r = length(p), a = atan(p.y, p.x);
+        float sct = mod(a + 0.5236, 1.0472) - 0.5236; vec2 q = r * vec2(cos(sct), sin(sct));
+        float d = seg(q, vec2(0.0), vec2(0.85, 0.0));
+        d = min(d, seg(q, vec2(0.5, 0.0), vec2(0.72, 0.18))); d = min(d, seg(q, vec2(0.5, 0.0), vec2(0.72, -0.18)));
+        m = 1.0 - smoothstep(0.05, 0.09, d);
+        c = vec3(0.92, 0.96, 1.0) * (0.9 + 0.2 * sin(uTime * 2.0 + vColor.r * 30.0));
+      }
+      if (m < 0.01) discard;
+      gl_FragColor = vec4(c, m * uOrn);
+    }`,
 }));
 ornaments.frustumCulled = false;
 group.add(ornaments);
@@ -246,10 +301,16 @@ function textSamples(text) {
   let fs = 300;
   const font = (s) => `bold ${s}px -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif`;
   g.font = font(fs);
-  const w = g.measureText(text).width;
-  if (w > W * 0.92) fs = Math.floor(fs * W * 0.92 / w);
+  let lines = [text];
+  if (g.measureText(text).width > W * 1.6 && text.includes(' ')) {        // long name with a space -> two lines
+    const mid = text.length / 2; let best = -1;
+    for (let i = 0; i < text.length; i++) if (text[i] === ' ' && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+    lines = [text.slice(0, best), text.slice(best + 1)];
+  }
+  const w = Math.max(...lines.map((l) => g.measureText(l).width));
+  fs = Math.min(fs * (lines.length > 1 ? 0.5 : 1), Math.floor(fs * W * 0.92 / w));
   g.font = font(fs); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, W / 2, Hh / 2);
+  lines.forEach((l, i) => g.fillText(l, W / 2, Hh / 2 + (i - (lines.length - 1) / 2) * fs * 1.15));
   const data = g.getImageData(0, 0, W, Hh).data, pts = [];
   for (let y = 0; y < Hh; y += 3) for (let x = 0; x < W; x += 3) if (data[(y * W + x) * 4 + 3] > 128) pts.push(x, y);
   return { pts, W, Hh, fs };
@@ -275,18 +336,19 @@ function setName() {
 }
 const SHAPES = { tree: setTree, dust: setDust, scatter: setScatter, heart: setHeart, name: setName };
 let shape = 'dust', shapeT = 0, building = false;
+const INTRO_DRAW = 7, INTRO_BACK = [6.6, 10.2]; // ribbon is drawn over 7 s while the camera rides along it; then the camera pulls back
 function setShape(s, build = false) {
   if (!SHAPES[s]) return;
   shape = s; shapeT = clock; building = build;
   SHAPES[s]();
   for (let i = 0; i < N; i++) {
     via[i] = 0;
-    if (build && role[i] === 0 && rand() < 0.2) {
+    if (false) {
       const u = rand();
       via[i] = 1; viaY[i] = Y0 + u * (H + 0.6); delay[i] = 0.2 + u * 3.2; viaEnd[i] = 4.6 + u * 2.6 + rand() * 0.6;
       continue;
     }
-    delay[i] = build ? (role[i] === 3 ? rand() * 3 : role[i] === 2 ? 13.6 + rand() * 0.8 : role[i] === 1 ? 10.5 + ribU[i] * 3.2 : 3 + Math.max(0, (tgt[i * 3 + 1] - Y0) / H) * 8 + rand() * 1.4)
+    delay[i] = build ? (role[i] === 3 ? rand() * 3 : role[i] === 2 ? 14 + rand() * 0.8 : role[i] === 1 ? 0.3 + ribU[i] * INTRO_DRAW : 7.2 + Math.max(0, (tgt[i * 3 + 1] - Y0) / H) * 6.5 + rand() * 1.2)
       : rand() * (s === 'scatter' ? 0.15 : 0.45);
   }
   updateBar();
@@ -306,8 +368,11 @@ function applyTheme(key, instant = false) {
     else { c = th.body.map((v, j) => v * 0.6 + th.body2[j] * 0.4); b = 0.35 + 0.4 * rnd[i]; }
     colT[o] = c[0] * b; colT[o + 1] = c[1] * b; colT[o + 2] = c[2] * b;
   }
-  const oc = [th.orn[0], th.orn[1], th.orn[2], [1, 0.82, 0.38]];
-  for (let i = 0; i < ORN; i++) { const c = oc[ballK[i]]; ornCol[i * 3] = c[0]; ornCol[i * 3 + 1] = c[1]; ornCol[i * 3 + 2] = c[2]; }
+  const giftCols = [[0.85, 0.15, 0.2], [0.15, 0.45, 0.85], [0.2, 0.6, 0.35], th.orn[0]];
+  for (let i = 0; i < ORN; i++) {
+    const c = ornType[i] === 4 ? giftCols[(i - ON_TREE) % giftCols.length] : th.orn[ballK[i]];
+    ornCol[i * 3] = c[0]; ornCol[i * 3 + 1] = c[1]; ornCol[i * 3 + 2] = c[2];
+  }
   ornGeo.attributes.color.needsUpdate = true;
   if (instant) col.set(colT);
   colorT = 1.4;
@@ -345,8 +410,9 @@ const aurora = new THREE.Mesh(new THREE.PlaneGeometry(170, 120), new THREE.Shade
     }
     void main(){
       vec2 uv = vUv; float y = uv.y;
+      float hz = HZ + 0.007 * sin(uv.x * 6.0 + 0.7) + 0.012 * (fbm(vec2(uv.x * 4.0, 2.2)) - 0.5);   // gently curving shoreline
       vec3 col;
-      if (y > HZ) {
+      if (y > hz) {
         col = mix(vec3(0.12, 0.17, 0.32), vec3(0.02, 0.035, 0.09), smoothstep(HZ, 0.85, y));   // night sky, lighter at the horizon
         col += aur(uv) * 0.62;
         vec2 g = uv * vec2(300.0, 210.0); vec2 id = floor(g); float r = h(id);                // stars
@@ -359,26 +425,32 @@ const aurora = new THREE.Mesh(new THREE.PlaneGeometry(170, 120), new THREE.Shade
           col += vec3(0.55, 0.65, 0.95) * 0.16 * smoothstep(0.014, 0.0, m1 - y);              // snow on the ridge
           col += aur(vec2(uv.x, 0.72)) * 0.06;
         }
-        float m2 = HZ + 0.008 + 0.016 * fbm(vec2(uv.x * 7.0, 5.7));                           // near hill + pine trees
+        float m2 = hz + 0.01 + 0.016 * fbm(vec2(uv.x * 7.0, 5.7));                           // near hill + pine trees
         float cw = 0.0085, cx = floor(uv.x / cw), lx = (fract(uv.x / cw) - 0.5) * cw;
         float th = (0.02 + 0.04 * h(vec2(cx, 3.0))) * step(0.35, h(vec2(cx, 9.0)));
         float top = m2 + th, dy = top - y;
         float tier = 0.6 + 0.4 * fract(dy / max(th, 1e-4) * 4.0);
         bool tree = th > 0.0 && dy > 0.0 && abs(lx) < dy * 0.13 * tier;
-        if (y < m2 || tree) col = mix(vec3(0.03, 0.05, 0.1), vec3(0.06, 0.09, 0.18), smoothstep(HZ, top + 0.02, y));
+        if (y < m2 || tree) col = mix(vec3(0.03, 0.05, 0.1), vec3(0.06, 0.09, 0.18), smoothstep(hz, top + 0.02, y));
+        col += vec3(0.35, 0.45, 0.75) * 0.07 * exp(-(y - hz) * 45.0);                                    // low mist over the shore
       } else {                                                                                  // icy lake: dark, with the aurora mirrored
-        float d = HZ - y;
+        float d = hz - y;
         col = mix(vec3(0.08, 0.12, 0.24), vec3(0.02, 0.03, 0.07), smoothstep(0.0, 0.38, d));
         vec2 ruv = vec2(uv.x + 0.004 * sin(y * 170.0 + uTime * 1.1), HZ + d * 1.25 + 0.25);
         col += aur(ruv) * 0.3 * (1.0 - smoothstep(0.0, 0.3, d));
         col += vec3(0.3, 0.42, 0.75) * 0.12 * exp(-d * 70.0);                                   // glow along the shoreline
+        float snow = 1.0 - smoothstep(0.004, 0.016 + 0.01 * n(vec2(uv.x * 30.0, 1.0)), d);         // snowy bank along the shore
+        col = mix(col, vec3(0.5, 0.58, 0.78), snow * 0.55);
+        col += 0.02 * (n(vec2(uv.x * 9.0, y * 260.0)) - 0.5) * (1.0 - smoothstep(0.0, 0.35, d));    // faint streaks in the ice
+        col += vec3(0.18, 0.24, 0.42) * 0.25 * smoothstep(0.25, 0.42, d) * (0.6 + 0.4 * fbm(uv * vec2(3.0, 8.0)));  // snowy foreground
       }
       gl_FragColor = vec4(pow(max(col, 0.0), vec3(2.2)), 1.0);   // colours above are picked in screen (sRGB) space
     }`,
 }));
-aurora.position.set(0, -8, -70);
+aurora.position.set(0, -3, -99);     // the sky is attached to the camera, so it always fills the view (even while the camera circles the tree)
 aurora.renderOrder = -10;
-scene.add(aurora);
+camera.add(aurora);
+scene.add(camera);
 
 function makeLayer(count, place, sizeFn, bright) {
   const p = new Float32Array(count * 3), c = new Float32Array(count * 3), s = new Float32Array(count), ph = new Float32Array(count);
@@ -467,6 +539,7 @@ function renderCode() { $('codeBody').innerHTML = ''; }
 // ---------- greeting + letter ----------
 function showGreeting() {
   $('toLine').textContent = TO ? `TO  ${TO}` : '';
+  { const L = [...TO].reduce((a, ch) => a + (/[\x00-\xff]/.test(ch) ? 0.55 : 1), 0); $('toLine').style.fontSize = L > 9 ? `${Math.max(0.55, 9 / L)}em` : ''; }
   $('greet').classList.remove('hidden');
   requestAnimationFrame(() => $('greet').classList.add('show'));
 }
@@ -571,10 +644,10 @@ function handTick(dt) {
 // ---------- maker ----------
 let makerOpen = false;
 function buildLink() {
-  const t = clip($('mTo').value, 8);
+  const t = clip($('mTo').value, 40);
   if (!t) { toast('先写上 TA 的名字～'); $('mTo').focus(); return null; }
   const g = { t, c: themeKey };
-  const m = clip($('mMsg').value, 80), f = clip($('mFrom').value, 8);
+  const m = clip($('mMsg').value, 300), f = clip($('mFrom').value, 30);
   if (m) g.m = m; if (f) g.f = f;
   return `${location.origin}${location.pathname}?g=${enc(g)}`;
 }
@@ -606,10 +679,10 @@ function begin() {
   $('gate').classList.add('hidden');
   setShape('tree', true);
   codeOn = true;
-  at(15, showGreeting);
-  if (TO || AUTO) at(16.5, startLetter);
+  at(16, showGreeting);
+  if (TO || AUTO) at(17.5, startLetter);
   if (!makerOpen) {
-    at(18, () => { $('bar').classList.remove('hidden'); updateBar(); if (!AUTO && (HAND || !isMobile)) $('handCta').classList.remove('hidden');
+    at(19, () => { $('bar').classList.remove('hidden'); updateBar(); if (!AUTO && (HAND || !isMobile)) $('handCta').classList.remove('hidden');
       hint(isMobile ? '点一下屏幕让树散开，再点一下聚回来' : '点一下让树散开 · 拖动可以转 · 试试 ✋ 手势'); });
     at(26, () => $('hint').style.opacity = '0.35');
   }
@@ -623,7 +696,7 @@ function begin() {
       at(b + 16, () => setShape('heart'));
       at(b + 20, () => { setShape('tree'); loop(7); });
     };
-    loop(26);
+    loop(28);
   }
 }
 
@@ -644,7 +717,7 @@ else if (gift && TO) {
 addEventListener('resize', () => { fit(); if (shape === 'name' || shape === 'heart') setShape(shape); });
 
 // ---------- loop ----------
-let last = performance.now(), slowT = 0;
+let last = performance.now(), slowT = 0, camIntro = false;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(DEBUG ? 1 : 0.1, (now - last) / 1000); last = now;
@@ -667,10 +740,10 @@ function step(dt) {
   group.rotation.y = rotY;
   const cr = Math.cos(-rotY), sr = Math.sin(-rotY);
   const el = clock - shapeT;
-  if (building && el > 19) building = false;
-  const k = 1 - Math.exp(-dt * (shape === 'scatter' ? 3.2 : building ? 1.5 : 2.6));
+  if (building && el > 21) building = false;
+  const k = 1 - Math.exp(-dt * (shape === 'scatter' ? 3.2 : building ? 1.5 : 2.6)), kRib = 1 - Math.exp(-dt * 5.5);
   const sw = shape === 'tree' ? (building ? 1.1 : 0.6) : 0; // swirl: particles spiral in instead of flying straight
-  const flow = shape === 'tree';
+  const flow = shape === 'tree' && !(building && el < 11);
   const tmp = [0, 0, 0];
   for (let i = 0; i < N; i++) {
     if (el < delay[i]) continue;
@@ -686,10 +759,28 @@ function step(dt) {
     } else { tx = tgt[o]; ty = tgt[o + 1]; tz = tgt[o + 2]; }
     if (bb[i]) { const x = tx * cr + tz * sr, z = -tx * sr + tz * cr; tx = x; tz = z; }
     const dx = tx - pos[o], dz = tz - pos[o + 2];
+    if (building && role[i] === 1 && el < 11) { pos[o] += dx * kRib; pos[o + 1] += (ty - pos[o + 1]) * kRib; pos[o + 2] += dz * kRib; continue; } // the light line is 'drawn' quickly
     pos[o] += (dx - dz * sw) * k; pos[o + 1] += (ty - pos[o + 1]) * k * (building ? 0.8 : 1); pos[o + 2] += (dz + dx * sw) * k;
   }
   geo.attributes.position.needsUpdate = true;
-  { const want = shape === 'tree' && el > (building ? 14.2 : 1.6) ? 1 : 0;
+  // camera: during the opening, ride along the light ribbon as it spirals up, then pull back to the normal view
+  { const b = building ? Math.min(1, Math.max(0, (el - INTRO_BACK[0]) / (INTRO_BACK[1] - INTRO_BACK[0]))) : 1;
+    if (b < 1 || camIntro) {
+      camIntro = b < 1;
+      const u = Math.min(1, Math.max(0, (el - 0.3) / INTRO_DRAW)), e = u * u * (3 - 2 * u);
+      const headY = Y0 + 0.3 + u * (H - 1.4), rr = R * (1 - (headY - Y0) / H) + 9.5;
+      const ang = -1.2 + e * Math.PI * 2 * 1.35;                           // ~1.3 turns around the tree while rising
+      camTmp.set(Math.cos(ang) * rr, headY + 2.6 + (1 - u) * 1.5, Math.sin(ang) * rr);
+      ribbonPoint(u, tmp, 0);                                              // the tip of the line, in world space (tree rotates)
+      const cR = Math.cos(rotY), sR = Math.sin(rotY), hx = tmp[0] * cR + tmp[2] * sR, hz = -tmp[0] * sR + tmp[2] * cR;
+      lookTmp.set(hx * 0.65, headY + 0.3, hz * 0.65);
+      const bb2 = b * b * (3 - 2 * b);
+      camera.position.lerpVectors(camTmp, camDef, bb2);
+      lookAt.lerpVectors(lookTmp, lookDef, bb2);
+      camera.lookAt(lookAt);
+    }
+  }
+  { const want = shape === 'tree' && el > (building ? 15.5 : 1.6) ? 1 : 0;
     ornU.uOrn.value += (want - ornU.uOrn.value) * (1 - Math.exp(-dt * (want ? 2.2 : 6))); }
   if (colorT > 0) {
     colorT -= dt; const kc = 1 - Math.exp(-dt * 4);
