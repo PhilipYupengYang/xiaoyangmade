@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { MusicBox } from './music.js?v=20261130l';
+import { MusicBox } from './music.js?v=20261130m';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -16,6 +16,7 @@ const DEBUG = params.has('debug');
 const HAND = params.has('hand');
 if (AUTO || params.has('clean')) document.body.classList.add('clean');
 if (params.has('code') || AUTO) document.body.classList.add('show-code');
+if (params.has('nocam')) document.body.classList.add('nocam');
 
 // ---------- gift data from the link ----------
 const enc = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))))

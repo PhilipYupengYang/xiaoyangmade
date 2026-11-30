@@ -77,11 +77,26 @@ button.primary { background: linear-gradient(135deg, #ff6f91, #ffb36b); border: 
 @keyframes pulse { 50% { box-shadow: 0 0 40px rgba(255,160,140,.85); } }
 body.clean #handCta { bottom: 40px; }
 
-#cam { position: fixed; right: 14px; bottom: calc(84px + env(safe-area-inset-bottom)); width: 180px; border-radius: 12px; overflow: hidden;
-  border: 1px solid rgba(255,255,255,.2); background: #000; z-index: 3; }
+/* camera portrait: a gilded Christmas picture frame with a pine garland, lights and a red bow */
+#cam { position: fixed; right: 22px; bottom: calc(92px + env(safe-area-inset-bottom)); width: 300px; z-index: 3; padding: 11px;
+  border-radius: 16px; overflow: visible;
+  background: linear-gradient(145deg, #fff0b8 0%, #d9a845 18%, #8f5f18 38%, #f3cf72 52%, #a8741f 70%, #ffe9a6 88%, #b98327 100%);
+  box-shadow: 0 0 0 1px rgba(255,240,190,.7) inset, 0 0 0 3px rgba(90,55,10,.55) inset, 0 14px 40px rgba(0,0,0,.55), 0 0 36px rgba(255,205,110,.28); }
+#cam .cam-view { position: relative; border-radius: 9px; overflow: hidden; border: 3px solid #0b1230;
+  box-shadow: 0 0 0 2px rgba(255,236,170,.55), 0 0 18px rgba(0,0,0,.6) inset; background: #000; }
 #cam video, #cam canvas { display: block; width: 100%; transform: scaleX(-1); }
-#cam canvas { position: absolute; left: 0; top: 0; height: calc(100% - 24px); }
-#camLabel { font-size: 11px; line-height: 24px; height: 24px; text-align: center; color: rgba(255,255,255,.8); background: rgba(0,0,0,.6); }
+#cam canvas { position: absolute; left: 0; top: 0; height: 100%; }
+#cam .cam-view::after { content: ""; position: absolute; inset: 0; pointer-events: none;   /* soft vignette so the frame feels like a window into the scene */
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(5,8,25,.55) 100%); }
+#cam .garland { position: absolute; left: -16px; right: -16px; top: -26px; width: calc(100% + 32px); height: 56px; z-index: 2; pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
+#cam .bulb { animation: twinkle 1.8s ease-in-out infinite; }
+@keyframes twinkle { 50% { opacity: .35; } }
+#cam .corner { position: absolute; width: 18px; height: 18px; z-index: 1; opacity: .85; filter: drop-shadow(0 0 4px rgba(255,230,150,.8)); }
+#cam .corner svg { width: 100%; height: 100%; }
+#cam .corner.tl { left: 6px; top: 6px; } #cam .corner.tr { right: 6px; top: 6px; } #cam .corner.bl { left: 6px; bottom: 6px; } #cam .corner.br { right: 6px; bottom: 6px; }
+#camLabel { margin: 9px auto 0; width: fit-content; max-width: 100%; padding: 4px 14px; border-radius: 999px; font-size: 12px; line-height: 1.5; text-align: center;
+  color: #ffeec2; background: linear-gradient(180deg, #13204f, #0b1230); border: 1px solid rgba(255,225,150,.55); box-shadow: 0 2px 6px rgba(0,0,0,.4); }
 
 #toast { position: fixed; left: 50%; top: 40%; transform: translate(-50%,-50%); background: rgba(0,0,0,.75); padding: 12px 18px;
   border-radius: 12px; font-size: 14px; max-width: 86vw; text-align: center; z-index: 9; line-height: 1.6; }
@@ -104,7 +119,7 @@ body.clean #musicCredit { display: none; }
 /* clean recording mode */
 body.clean #bar, body.clean #hint { display: none !important; }
 /* filming: keep the camera running but hide its preview + the mouse */
-body.clean #cam { opacity: 0; pointer-events: none; }
+body.clean.nocam #cam { opacity: 0; pointer-events: none; }
 body.clean, body.clean #scene { cursor: none; }
 
 @media (max-width: 760px), (orientation: portrait) {
@@ -115,7 +130,9 @@ body.clean, body.clean #scene { cursor: none; }
   #greet { right: 0; width: 100%; top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); }
   body.clean #greet { bottom: calc(40px + env(safe-area-inset-bottom)); }
   #letter { margin-top: 2.2vh; font-size: 14px; line-height: 1.8; }
-  #cam { width: 120px; }
+  #cam { width: 168px; padding: 7px; border-radius: 12px; }
+  #cam .garland { top: -16px; height: 34px; left: -10px; right: -10px; width: calc(100% + 20px); }
+  #cam .corner { width: 11px; height: 11px; }
   /* big portrait screens (recording at 1080x1920): scale text with the width */
   body.show-code #code { font-size: clamp(9.5px, 1.45vw, 17px); }
   /* (3)(4) bottom of the screen: buttons in one row that always fits, hint above them, greeting above the hint */
@@ -126,9 +143,8 @@ body.clean, body.clean #scene { cursor: none; }
   #greet { bottom: calc(104px + env(safe-area-inset-bottom)); }
   #handCta { bottom: calc(100px + env(safe-area-inset-bottom)); font-size: 14px; padding: 11px 18px; white-space: nowrap; }
   /* camera preview: small, top-right, out of the way of the text */
-  #cam { width: 92px; right: 10px; top: calc(62px + env(safe-area-inset-top)); bottom: auto; border-radius: 10px; }
-  #camLabel { font-size: 9px; line-height: 16px; height: auto; min-height: 16px; padding: 2px 3px; white-space: normal; }
-  #cam canvas { height: calc(100% - 20px); }
+  #cam { right: 10px; top: calc(70px + env(safe-area-inset-top)); bottom: auto; }
+  #camLabel { font-size: 9.5px; padding: 3px 8px; margin-top: 6px; }
   .merry { font-size: clamp(36px, 9vw, 112px); }
   .to { font-size: clamp(16px, 4.2vw, 46px); }
   #letter { font-size: clamp(13px, 3.3vw, 36px) !important; max-height: 22vh; }
