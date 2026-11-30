@@ -69,6 +69,7 @@ button.primary { background: linear-gradient(135deg, #ff6f91, #ffb36b); border: 
   display: flex; gap: 8px; max-width: calc(100% - 24px); overflow-x: auto; scrollbar-width: none; z-index: 3; }
 #bar::-webkit-scrollbar { display: none; }
 #bar button { flex: none; font-size: 13px; padding: 9px 12px; background: rgba(10,12,24,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+#bar button .ic { margin-right: 4px; }
 #bar button.on { border-color: #fff; background: rgba(255,255,255,.2); }
 #handCta { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(110px + env(safe-area-inset-bottom)); z-index: 4;
   background: linear-gradient(135deg, #ff6f91, #ffb36b); border: none; font-weight: 600; font-size: 15px; padding: 12px 22px;
@@ -92,15 +93,23 @@ body.clean #cam { opacity: 0; pointer-events: none; }
 body.clean, body.clean #scene { cursor: none; }
 
 @media (max-width: 760px), (orientation: portrait) {
-  body:not(.show-code) #code { display: none; }
-  #code { left: 12px; top: calc(10px + env(safe-area-inset-top)); bottom: auto; height: 24vh; width: 70vw; font-size: 9.5px; line-height: 1.6; padding: 6px 9px 8px; opacity: .8; }
+  /* phones: tiny code in the top-left corner (2) */
+  #code { left: 10px; top: calc(10px + env(safe-area-inset-top)); bottom: auto; height: 17vh; width: 46vw; font-size: 7px; line-height: 1.55; padding: 0; opacity: .38; }
+  body.show-code #code { height: 24vh; width: 70vw; opacity: .5; }
   #code .code-title { font-size: 10px; }
   #greet { right: 0; width: 100%; top: auto; bottom: calc(80px + env(safe-area-inset-bottom)); }
   body.clean #greet { bottom: calc(40px + env(safe-area-inset-bottom)); }
   #letter { margin-top: 2.2vh; font-size: 14px; line-height: 1.8; }
   #cam { width: 120px; }
   /* big portrait screens (recording at 1080x1920): scale text with the width */
-  #code { font-size: clamp(9.5px, 1.45vw, 17px) !important; }
+  body.show-code #code { font-size: clamp(9.5px, 1.45vw, 17px); }
+  /* (3)(4) bottom of the screen: buttons in one row that always fits, hint above them, greeting above the hint */
+  #bar { left: 8px; right: 8px; transform: none; max-width: none; display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; overflow: visible; }
+  #bar button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; font-size: 11px; line-height: 1.15; border-radius: 10px; min-width: 0; }
+  #bar button .ic { font-size: 18px; margin: 0; }
+  #hint { bottom: calc(74px + env(safe-area-inset-bottom)); font-size: 12px; padding: 0 12px; }
+  #greet { bottom: calc(104px + env(safe-area-inset-bottom)); }
+  #handCta { bottom: calc(100px + env(safe-area-inset-bottom)); font-size: 14px; padding: 11px 18px; white-space: nowrap; }
   .merry { font-size: clamp(36px, 9vw, 112px); }
   .to { font-size: clamp(16px, 4.2vw, 46px); }
   #letter { font-size: clamp(13px, 3.3vw, 36px) !important; }

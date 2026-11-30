@@ -23,8 +23,17 @@ export class Hands {
     const stream = await navigator.mediaDevices.getUserMedia({
       video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false,
     });
-    this.video.srcObject = stream;
-    await this.video.play();
+    const v = this.video;
+    v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+    v.srcObject = stream;
+    // iPhone: the permission popup "uses up" the tap, so play() can be refused right after Allow.
+    // A muted inline video may still start on its own; otherwise start it on the next tap. Never treat this as "no permission".
+    try { await v.play(); } catch (e) {
+      console.warn('video.play blocked, waiting for a tap', e);
+      const retry = () => v.play().catch(() => {});
+      addEventListener('pointerdown', retry, { once: true }); addEventListener('touchend', retry, { once: true });
+    }
+    if (v.readyState < 1) await new Promise((r) => v.addEventListener('loadedmetadata', r, { once: true }));
     const { FilesetResolver, HandLandmarker } = await import('../vendor/vision_bundle.mjs');
     const fileset = await FilesetResolver.forVisionTasks(new URL('../vendor/wasm', import.meta.url).href);
     const opts = (delegate) => ({

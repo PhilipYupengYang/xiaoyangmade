@@ -47,7 +47,7 @@ let themeKey = THEMES[gift?.c] ? gift.c : (THEMES[params.get('c')] ? params.get(
 // ---------- renderer ----------
 const canvas = $('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-let pr = Math.min(devicePixelRatio, isMobile ? 1.75 : 2);
+let pr = Math.min(devicePixelRatio, 2);
 renderer.setPixelRatio(pr);
 renderer.setSize(innerWidth, innerHeight);
 renderer.setClearColor(0x03040a, 1);
@@ -99,7 +99,7 @@ const pMat = new THREE.ShaderMaterial({
     varying vec3 vColor; varying float vA;
     void main() {
       float d = length(gl_PointCoord - 0.5);
-      float a = smoothstep(0.5, 0.0, d); a = a * a;
+      float a = 1.0 - smoothstep(0.0, 0.5, d); a = a * a;
       gl_FragColor = vec4(vColor, a * vA);
     }`,
 });
@@ -410,7 +410,7 @@ function updateBar() {
     b.classList.toggle('on', (a === 'scatter' && shape === 'scatter') || (a === 'name' && shape === 'name') || (a === 'heart' && shape === 'heart') || (a === 'hand' && !!hands));
   });
   const sb = document.querySelector('#bar [data-act=scatter]');
-  if (sb) sb.textContent = shape === 'scatter' ? '🎄 聚拢' : '✨ 散开';
+  if (sb) sb.innerHTML = shape === 'scatter' ? '<span class="ic">🎄</span><span class="lb">聚拢</span>' : '<span class="ic">✨</span><span class="lb">散开</span>';
 }
 const nextTheme = () => applyTheme(THEME_KEYS[(THEME_KEYS.indexOf(themeKey) + 1) % THEME_KEYS.length]);
 const toggle = (s) => setShape(shape === s ? 'tree' : s);
@@ -453,8 +453,12 @@ async function startHands() {
     $('camLabel').textContent = POSE_LABEL.none;
     hint('✋ 张开 = 散开　✊ 握拳 = 聚拢　☝️ 食指画圈 = 跟着转　🤏 捏合 = 名字　🫶 比心 = 爱心'); $('hint').style.opacity = '1';
   } catch (err) {
-    console.warn(err); hands = null; $('cam').classList.add('hidden'); updateBar();
-    toast('摄像头没打开（可能没给权限）。点屏幕一样能玩～');
+    console.warn(err); hands?.stop?.(); hands = null; $('cam').classList.add('hidden'); updateBar();
+    const name = err?.name || '';
+    toast(name === 'NotAllowedError' || name === 'SecurityError' ? '摄像头权限被拒绝了：去浏览器设置里允许这个网站用摄像头，再点 ✋ 试试。点屏幕一样能玩～'
+      : name === 'NotFoundError' || name === 'OverconstrainedError' ? '没找到能用的摄像头。点屏幕一样能玩～'
+      : name === 'NotReadableError' ? '摄像头被别的 App 占用了（比如视频通话），关掉再点 ✋。'
+      : '手势识别没加载成功（网络慢或手机不支持），可以再点一次 ✋ 试试。点屏幕一样能玩～', 4500);
   }
 }
 function handTick(dt) {
@@ -624,10 +628,10 @@ function step(dt) {
 }
 function render(dt) {
   // keep phones smooth: drop resolution, then bloom
-  if (!DEBUG && !document.hidden) slowT = dt > 0.045 ? slowT + dt : Math.max(0, slowT - dt * 0.5);
-  if (slowT > 3) {
+  if (!DEBUG && !document.hidden) slowT = dt > 0.055 ? slowT + dt : Math.max(0, slowT - dt * 0.5);
+  if (slowT > 4) { // only when really struggling: step resolution down a little, never below 1.25x
     slowT = 0;
-    if (pr > 1) { pr = 1; renderer.setPixelRatio(1); composer.setPixelRatio?.(1); uniforms.uPR.value = 1; fit(); }
+    if (pr > 1.3) { pr = Math.max(1.25, pr - 0.25); renderer.setPixelRatio(pr); composer.setPixelRatio?.(pr); uniforms.uPR.value = pr; fit(); }
     else if (useBloom) useBloom = false;
   }
   if (useBloom) composer.render(); else renderer.render(scene, camera);
