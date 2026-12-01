@@ -7,6 +7,7 @@
 <title>小阳做的</title>
 <meta name="description" content="小阳用 AI 做的小礼物：会发光的圣诞树、回忆生日蛋糕、桌面小宠物……">
 <link rel="stylesheet" href="assets/pets.css">
+<script defer src="assets/stats.js"></script>
 <style>
 :root {
   --bg: #070b1f; --fg: #eeeaf8; --dim: rgba(238,234,248,.58); --faint: rgba(238,234,248,.16);
@@ -302,6 +303,7 @@ grid.addEventListener('click', e => {
   const v = sheet.querySelector('video'); if (v) { wire(v); tryPlay(v); }
   const st = sheet.querySelector('[data-pets]'); if (st && hasPets) { const el = petEl('bunny', 'happy', 'anim-idle'); el.style.cssText = 'left:32%;bottom:15%;width:36%'; st.appendChild(el); }
   bg.classList.add('open');
+  window.xmTrack && xmTrack('home/info-' + p.id);
 });
 function closeSheet() { bg.classList.remove('open'); const v = sheet.querySelector('video'); if (v) { v.pause(); clearTimeout(v._fb); } }
 bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('.close')) closeSheet(); });

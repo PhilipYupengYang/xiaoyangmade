@@ -26,6 +26,9 @@ const dec = (s) => JSON.parse(new TextDecoder().decode(
 let gift = null;
 try { if (params.get('g')) gift = dec(params.get('g')); } catch { gift = null; }
 if (!gift && params.get('to')) gift = { t: params.get('to'), m: params.get('msg') || '', f: params.get('from') || '', c: params.get('c') };
+const track = (n, every) => { try { window.xmTrack && window.xmTrack(n, every); } catch {} };   // 统计，见 /assets/stats.js
+if (gift && !params.has('pv')) track('xmas/received');
+if (params.has('rm')) track('xmas/received-make');
 const clip = (s, n) => String(s || '').trim().slice(0, n);
 const TO = gift ? clip(gift.t, 40) : '';
 const FROM = gift ? clip(gift.f, 30) : '';
@@ -681,7 +684,7 @@ $('bar').addEventListener('click', (e) => {
   else if (a === 'name') toggle('name');
   else if (a === 'heart') toggle('heart');
   else if (a === 'hand') startHands();
-  else if (a === 'make') location.href = location.pathname;
+  else if (a === 'make') location.href = location.pathname + (gift && !params.has('pv') ? '?rm=1' : '');
 });
 
 // drag to rotate, tap to scatter / gather
@@ -710,7 +713,7 @@ async function startHands() {
     const h = new Hands($('camVideo'), $('camOverlay'));
     hands = h; updateBar();
     await h.start();
-    $('camLabel').textContent = POSE_LABEL.none;
+    $('camLabel').textContent = POSE_LABEL.none; track('xmas/camera');
     hint(isMobile ? '✋散开 ✊聚拢 ☝️画圈转 🤏名字 🫶爱心' : '✋ 张开 = 散开　✊ 握拳 = 聚拢　☝️ 食指画圈 = 跟着转　🤏 捏合 = 名字　🫶 比心 = 爱心'); $('hint').style.opacity = '1';
   } catch (err) {
     console.warn(err); hands?.stop?.(); hands = null; $('cam').classList.add('hidden'); updateBar();
@@ -764,15 +767,15 @@ function openMaker() {
   chips.innerHTML = THEME_KEYS.map((k) => `<button class="chip" data-k="${k}"><i style="background:${THEMES[k].dot}"></i>${THEMES[k].name}</button>`).join('');
   chips.addEventListener('click', (e) => { const k = e.target.closest('.chip')?.dataset.k; if (k) applyTheme(k); });
   applyTheme(themeKey);
-  $('mPreview').onclick = () => { const l = buildLink(); if (l) location.href = l + '&pv=1'; };
+  $('mPreview').onclick = () => { const l = buildLink(); if (l) { track('xmas/preview', true); location.href = l + '&pv=1'; } };
   $('mMake').onclick = () => {
     const l = buildLink(); if (!l) return;
-    $('mLink').value = l; $('mOut').classList.remove('hidden');
+    $('mLink').value = l; $('mOut').classList.remove('hidden'); track('xmas/made', true);
   };
   $('mCopy').onclick = async () => {
     const l = $('mLink').value;
     try { await navigator.clipboard.writeText(l); } catch { $('mLink').select(); document.execCommand('copy'); }
-    toast('已复制！去微信粘贴发给 TA 吧 🎄');
+    toast('已复制！去微信粘贴发给 TA 吧 🎄'); track('xmas/copied', true);
   };
   // came back from the preview with "就这样，生成链接": refill the form and make the link right away
   if (params.get('mk')) {

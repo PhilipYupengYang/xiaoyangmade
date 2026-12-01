@@ -56,3 +56,16 @@ cd ~/Desktop/AI学习/视频制作工作流/剧集/第10期-圣诞树/网页 && 
 
 ## 音乐版权
 网页背景音乐：“Jingle Bells” (版本 3) — Kevin MacLeod (incompetech.com)，Creative Commons 署名 4.0（CC BY 4.0）https://creativecommons.org/licenses/by/4.0/ 。可免费商用，条件是署名：页面左下角和制作页底部都写了，**别删**。文件：xmas/audio/jingle-bells.mp3（原 320k 转成 128k，1.6MB）。
+
+## 访问统计（2026-11-30）
+
+- 工具：**Cloudflare Web Analytics**（账号 Yupengyang365987@gmail.com 的 Cloudflare → Analytics → Web analytics → xiaoyangmade.com）。只有登录这个账号才能看，别人看不到。
+- 不影响网速：`assets/stats.js` 等页面完全加载、浏览器空闲后才去加载统计脚本；网站仍直接由 GitHub Pages 提供，没开 Cloudflare 代理。国内实测统计脚本平均 0.5 秒能到（itdog 200 个节点）。
+- 整站：每个页面 `<script defer src="/assets/stats.js">` 就会被记（访客、浏览量、来源网站、国家、设备、浏览器、页面速度）。新产品页记得加这一行。
+- 动作（按产品分）：代码里调 `xmTrack('产品/动作')`，统计后台按「Path」看 `/e/产品/动作.html` 的浏览数。现有：
+  - `/e/xmas/made` 生成链接（=做了一棵树）、`/e/xmas/copied` 复制链接、`/e/xmas/preview` 先看效果
+  - `/e/xmas/received` 收到的人打开了树、`/e/xmas/received-make` 收到后点「我也做」（传播）、`/e/xmas/camera` 打开手势
+  - `/e/home/info-cake`、`/e/home/info-pet` 首页点开「即将开放」产品详情（兴趣度）
+  - `/e/src/dy|xhs|bili|wx|sph|yt|tt|ig|x|other` 带 `?from=dy` 等参数进站（各平台简介链接要加这个）
+  - 新动作：在 `e/` 里复制一个 html 改名，再在代码里调用。
+- 看「真实浏览量」时把 `/e/` 开头的路径排除掉（它们是动作记录，不是页面）。
