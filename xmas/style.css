@@ -160,3 +160,5 @@ body.clean #langSw { display: none; }
 @media (max-width: 760px), (orientation: portrait) {
   #langSw { right: 10px; top: calc(62px + env(safe-area-inset-top)); }
 }
+/* each line of the wish / gift text keeps its own writing direction (Arabic, Hebrew… punctuation lands on the correct side) */
+#letter, #gateText, .to { unicode-bidi: plaintext; }
