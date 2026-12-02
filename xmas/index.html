@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#03040a">
 <title>🎄 一棵送给你的圣诞树</title>
-<link rel="stylesheet" href="style.css?v=20261130s">
+<link rel="stylesheet" href="style.css?v=20261201a">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -28,40 +28,40 @@
   <div class="gate-card">
     <div class="gift">🎁</div>
     <div id="gateText">有人给你种了一棵圣诞树</div>
-    <button id="gateBtn" class="primary">点开看看</button>
+    <button id="gateBtn" class="primary" data-i18n="gateBtn">点开看看</button>
   </div>
 </div>
 
 <!-- maker: create a link -->
 <div id="maker" class="hidden">
   <div class="card">
-    <h1>做一棵送给 TA 的圣诞树 🎄</h1>
-    <label>TA 的名字<input id="mTo" maxlength="40" placeholder="比如：小美"></label>
-    <label>想对 TA 说的话（可不填）<textarea id="mMsg" maxlength="300" rows="3" placeholder="圣诞快乐！&#10;愿这个冬天，有好运和你一起。"></textarea></label>
-    <label>你的名字（可不填）<input id="mFrom" maxlength="30" placeholder="比如：小阳"></label>
-    <div class="label">颜色</div>
+    <h1 data-i18n="makerTitle">做一棵送给 TA 的圣诞树 🎄</h1>
+    <label><span data-i18n="lTo">TA 的名字</span><input id="mTo" maxlength="40" placeholder="比如：小美"></label>
+    <label><span data-i18n="lMsg">想对 TA 说的话（可不填）</span><textarea id="mMsg" maxlength="300" rows="3" placeholder="圣诞快乐！&#10;愿这个冬天，有好运和你一起。"></textarea></label>
+    <label><span data-i18n="lFrom">你的名字（可不填）</span><input id="mFrom" maxlength="30" placeholder="比如：小阳"></label>
+    <div class="label" data-i18n="lColor">颜色</div>
     <div id="mThemes" class="chips"></div>
     <div class="row">
-      <button id="mPreview">先看看效果</button>
-      <button id="mMake" class="primary">生成链接</button>
+      <button id="mPreview" data-i18n="preview">先看看效果</button>
+      <button id="mMake" class="primary" data-i18n="make">生成链接</button>
     </div>
     <div id="mOut" class="hidden">
-      <div class="out-tip">复制下面的链接，微信发给 TA，点开就能看：</div>
-      <div class="out-row"><input id="mLink" readonly><button id="mCopy" class="primary">复制</button></div>
+      <div class="out-tip" data-i18n="outTip">复制下面的链接，微信发给 TA，点开就能看：</div>
+      <div class="out-row"><input id="mLink" readonly><button id="mCopy" class="primary" data-i18n="copy">复制</button></div>
     </div>
-    <div class="credit">抖音 @小阳从零学AI · 免费做，随便送<br>音乐：“Jingle Bells” Kevin MacLeod (incompetech.com) · CC BY 4.0</div>
+    <div class="credit"><span data-i18n="credit">抖音 @小阳从零学AI · 免费做，随便送</span><br><span data-i18n="musicBy">音乐：</span>“Jingle Bells” Kevin MacLeod (incompetech.com) · CC BY 4.0</div>
   </div>
 </div>
 
 <!-- receiver controls -->
 <div id="hint" class="hidden"></div>
 <div id="bar" class="hidden">
-  <button data-act="hand"><span class="ic">✋</span><span class="lb">手势</span></button>
-  <button data-act="theme"><span class="ic">🎨</span><span class="lb">换色</span></button>
-  <button data-act="scatter"><span class="ic">✨</span><span class="lb">散开</span></button>
-  <button data-act="name"><span class="ic">💌</span><span class="lb">名字</span></button>
-  <button data-act="heart"><span class="ic">💗</span><span class="lb">爱心</span></button>
-  <button data-act="make"><span class="ic">🎄</span><span class="lb">我也做</span></button>
+  <button data-act="hand"><span class="ic">✋</span><span class="lb" data-i18n="bHand">手势</span></button>
+  <button data-act="theme"><span class="ic">🎨</span><span class="lb" data-i18n="bTheme">换色</span></button>
+  <button data-act="scatter"><span class="ic">✨</span><span class="lb" data-i18n="bScatter">散开</span></button>
+  <button data-act="name"><span class="ic">💌</span><span class="lb" data-i18n="bName">名字</span></button>
+  <button data-act="heart"><span class="ic">💗</span><span class="lb" data-i18n="bHeart">爱心</span></button>
+  <button data-act="make"><span class="ic">🎄</span><span class="lb" data-i18n="bMake">我也做</span></button>
 </div>
 
 <!-- webcam preview -->
@@ -82,11 +82,12 @@
 <div id="toast" class="hidden"></div>
 <button id="musicBtn" class="hidden" aria-label="音乐开关">🎵</button>
 <div id="musicCredit" class="hidden">♪ “Jingle Bells” — Kevin MacLeod (incompetech.com) · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></div>
-<div id="pvBar" class="hidden"><button id="pvEdit">← 改一改</button><button id="pvMake" class="primary">就这样，生成链接 →</button></div>
-<button id="handCta" class="hidden">✋ 打开摄像头，用手控制圣诞树</button>
+<div id="pvBar" class="hidden"><button id="pvEdit" data-i18n="pvEdit">← 改一改</button><button id="pvMake" class="primary" data-i18n="pvMake">就这样，生成链接 →</button></div>
+<button id="handCta" class="hidden" data-i18n="handCta">✋ 打开摄像头，用手控制圣诞树</button>
+<div id="langSw" role="group" aria-label="Language"><button data-lang="zh">中文</button><button data-lang="en">EN</button></div>
 
 <script defer src="/assets/stats.js"></script>
-<script>window.__V = '20261130s';</script>
-<script type="module" src="js/main.js?v=20261130s"></script>
+<script>window.__V = '20261201a';</script>
+<script type="module" src="js/main.js?v=20261201a"></script>
 </body>
 </html>

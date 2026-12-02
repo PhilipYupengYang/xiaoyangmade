@@ -6,11 +6,14 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { MusicBox } from './music.js?v=20261130n';
+import { STR, detectLang, saveLang } from './i18n.js?v=20261201a';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const isMobile = Math.min(innerWidth, innerHeight) < 600 || /Android|iPhone|iPad/i.test(navigator.userAgent);
 const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
+let LANG = detectLang();
+const T = (k) => STR[LANG][k];
 const AUTO = params.has('auto');
 const DEBUG = params.has('debug');
 const HAND = params.has('hand');
@@ -33,17 +36,16 @@ const clip = (s, n) => String(s || '').trim().slice(0, n);
 const TO = gift ? clip(gift.t, 40) : '';
 const FROM = gift ? clip(gift.f, 30) : '';
 const MSG = gift ? clip(gift.m, 300) : '';
-const DEFAULT_MSG = '圣诞快乐！\n愿这个冬天，\n好运和你撞个满怀。';
 
 // ---------- themes ----------
 const THEMES = {
-  ice:   { name: '冰蓝', dot: '#bcd8ff', glow: 'rgba(170,205,255,.9)', body: [0.62, 0.8, 1.0], body2: [1, 1, 1], ribbon: [1, 1, 1], star: [1, 0.95, 0.82],
+  ice:   { dot: '#bcd8ff', glow: 'rgba(170,205,255,.9)', body: [0.62, 0.8, 1.0], body2: [1, 1, 1], ribbon: [1, 1, 1], star: [1, 0.95, 0.82],
            orn: [[1, 0.8, 0.45], [1, 0.5, 0.65], [0.7, 0.85, 1]], aurora: [[0.15, 1.0, 0.55], [0.55, 0.3, 1.0]] },
-  pink:  { name: '樱粉', dot: '#ff9cc4', glow: 'rgba(255,150,200,.9)', body: [1, 0.5, 0.72], body2: [1, 0.86, 0.93], ribbon: [1, 0.93, 0.97], star: [1, 0.45, 0.65],
+  pink:  { dot: '#ff9cc4', glow: 'rgba(255,150,200,.9)', body: [1, 0.5, 0.72], body2: [1, 0.86, 0.93], ribbon: [1, 0.93, 0.97], star: [1, 0.45, 0.65],
            orn: [[1, 1, 1], [1, 0.75, 0.45], [0.85, 0.55, 1]], aurora: [[1, 0.3, 0.6], [0.5, 0.3, 1]] },
-  gold:  { name: '暖金', dot: '#ffc861', glow: 'rgba(255,200,120,.9)', body: [1, 0.66, 0.25], body2: [1, 0.9, 0.62], ribbon: [1, 0.97, 0.86], star: [1, 1, 0.92],
+  gold:  { dot: '#ffc861', glow: 'rgba(255,200,120,.9)', body: [1, 0.66, 0.25], body2: [1, 0.9, 0.62], ribbon: [1, 0.97, 0.86], star: [1, 1, 0.92],
            orn: [[1, 0.28, 0.22], [1, 1, 1], [1, 0.55, 0.2]], aurora: [[1, 0.5, 0.15], [0.7, 0.2, 0.45]] },
-  green: { name: '经典绿', dot: '#5cf08a', glow: 'rgba(140,255,180,.9)', body: [0.2, 0.9, 0.45], body2: [0.65, 1, 0.75], ribbon: [1, 0.86, 0.45], star: [1, 0.85, 0.3],
+  green: { dot: '#5cf08a', glow: 'rgba(140,255,180,.9)', body: [0.2, 0.9, 0.45], body2: [0.65, 1, 0.75], ribbon: [1, 0.86, 0.45], star: [1, 0.85, 0.3],
            orn: [[1, 0.22, 0.22], [1, 0.85, 0.3], [0.4, 0.6, 1]], aurora: [[0.2, 1, 0.5], [0.2, 0.5, 1]] },
 };
 const THEME_KEYS = Object.keys(THEMES);
@@ -588,18 +590,18 @@ function hl(line) {
   return h + (cm ? `<span class="c">${esc(cm)}</span>` : '');
 }
 // The panel streams this page's REAL source code (fetched from js/main.js + js/hands.js), fast, like a terminal.
-const nameInCode = TO || '你';
+const nameInCode = TO || T('codeYou');
 let CODE = [
-  `// christmas.js — 一棵送给 ${nameInCode} 的圣诞树`,
+  `// christmas.js — ${T('codeTitle')(nameInCode)}`,
   `const tree = new Tree({ stars: ${N} });`,
-  `await dust.gather();        // 星尘聚成树`,
-  `tree.wrap(light.spiral(5)); // 缠上光带`,
+  `await dust.gather();        // ${T('codeGather')}`,
+  `tree.wrap(light.spiral(5)); // ${T('codeWrap')}`,
 ];
 const CODE_END = [
   ``,
-  `on('张开手', () => tree.scatter());`,
-  `on('握拳',   () => tree.gather());`,
-  `on('比心',   () => heart('${nameInCode}'));`,
+  `on('${T('codeOpen')}', () => tree.scatter());`,
+  `on('${T('codeFist')}',   () => tree.gather());`,
+  `on('${T('codeHeart')}',   () => heart('${nameInCode}'));`,
   `write('TO ${nameInCode}');  // 🎄 done`,
 ];
 const codeReady = Promise.all(['js/main.js', 'js/hands.js'].map((u) => fetch(u).then((r) => (r.ok ? r.text() : '')).catch(() => '')))
@@ -654,7 +656,7 @@ function showGreeting() {
 }
 let letterText = '', letterChars = 0, letterOn = false;
 function startLetter() {
-  letterText = (MSG || DEFAULT_MSG) + (FROM ? `\n—— ${FROM}` : '');
+  letterText = (MSG || T('defaultMsg')) + (FROM ? `\n—— ${FROM}` : '');
   $('letter').classList.remove('hidden');
   document.body.classList.add('has-letter');
   letterOn = true; letterChars = 0;
@@ -666,14 +668,15 @@ function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
 }
-function hint(msg) { const h = $('hint'); h.textContent = msg; h.classList.remove('hidden'); }
+let hintKey = '';
+function hint(key) { hintKey = key; const h = $('hint'); h.textContent = T(key); h.classList.remove('hidden'); }
 function updateBar() {
   document.querySelectorAll('#bar button').forEach((b) => {
     const a = b.dataset.act;
     b.classList.toggle('on', (a === 'scatter' && shape === 'scatter') || (a === 'name' && shape === 'name') || (a === 'heart' && shape === 'heart') || (a === 'hand' && !!hands));
   });
   const sb = document.querySelector('#bar [data-act=scatter]');
-  if (sb) sb.innerHTML = shape === 'scatter' ? '<span class="ic">🎄</span><span class="lb">聚拢</span>' : '<span class="ic">✨</span><span class="lb">散开</span>';
+  if (sb) sb.innerHTML = shape === 'scatter' ? `<span class="ic">🎄</span><span class="lb">${T('bGather')}</span>` : `<span class="ic">✨</span><span class="lb">${T('bScatter')}</span>`;
 }
 const nextTheme = () => applyTheme(THEME_KEYS[(THEME_KEYS.indexOf(themeKey) + 1) % THEME_KEYS.length]);
 const toggle = (s) => setShape(shape === s ? 'tree' : s);
@@ -700,28 +703,27 @@ addEventListener('pointerup', (e) => {
 
 // ---------- hands ----------
 let hands = null, lastPose = '', lastSeq = -1, fp = null, fingerW = 0, fingerVel = 0;
-const POSE_LABEL = { open: '✋ 张开 → 散开', fist: '✊ 握拳 → 聚成树', pinch: '🤏 捏合 → TA 的名字', heart: '🫶 比心 → 爱心', mid: '✋ 张开手掌 / ✊ 握拳 / 🤏 捏合 / 🫶 双手比心', none: '把手举到镜头前（离镜头半米左右）', point: '☝️ 食指画圈 → 跟着转（画得越快转得越快）' };
+const poseLabel = (p) => T('pose')[p] || T('pose').mid;
 $('handCta').addEventListener('click', () => startHands());
 async function startHands() {
   $('handCta').classList.add('hidden');
   if (hands) { hands.stop(); hands = null; $('cam').classList.add('hidden'); updateBar(); return; }
-  if (isWeChat) toast('微信里摄像头可能打不开：点右上角 ··· 选「在浏览器打开」再试。点屏幕一样能玩～', 4200);
-  if (!navigator.mediaDevices?.getUserMedia) { toast('这个浏览器打不开摄像头，点屏幕一样能玩～'); return; }
-  $('cam').classList.remove('hidden'); $('camLabel').textContent = '正在打开摄像头…（第一次要加载几秒）';
+  if (isWeChat) toast(T('wechatCam'), 4200);
+  if (!navigator.mediaDevices?.getUserMedia) { toast(T('noCam')); return; }
+  $('cam').classList.remove('hidden'); $('camLabel').textContent = T('camLoading');
   try {
     const { Hands } = await import('./hands.js?v=' + (window.__V || '1'));
     const h = new Hands($('camVideo'), $('camOverlay'));
     hands = h; updateBar();
     await h.start();
-    $('camLabel').textContent = POSE_LABEL.none; track('xmas/camera');
-    hint(isMobile ? '✋散开 ✊聚拢 ☝️画圈转 🤏名字 🫶爱心' : '✋ 张开 = 散开　✊ 握拳 = 聚拢　☝️ 食指画圈 = 跟着转　🤏 捏合 = 名字　🫶 比心 = 爱心'); $('hint').style.opacity = '1';
+    lastPose = 'none'; $('camLabel').textContent = poseLabel('none'); track('xmas/camera');
+    hint(isMobile ? 'hintHandsM' : 'hintHands'); $('hint').style.opacity = '1';
   } catch (err) {
     console.warn(err); hands?.stop?.(); hands = null; $('cam').classList.add('hidden'); updateBar();
     const name = err?.name || '';
-    toast(name === 'NotAllowedError' || name === 'SecurityError' ? '摄像头权限被拒绝了：去浏览器设置里允许这个网站用摄像头，再点 ✋ 试试。点屏幕一样能玩～'
-      : name === 'NotFoundError' || name === 'OverconstrainedError' ? '没找到能用的摄像头。点屏幕一样能玩～'
-      : name === 'NotReadableError' ? '摄像头被别的 App 占用了（比如视频通话），关掉再点 ✋。'
-      : '手势识别没加载成功（网络慢或手机不支持），可以再点一次 ✋ 试试。点屏幕一样能玩～', 4500);
+    toast(T(name === 'NotAllowedError' || name === 'SecurityError' ? 'camDenied'
+      : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'camNotFound'
+      : name === 'NotReadableError' ? 'camBusy' : 'camFail'), 4500);
   }
 }
 function handTick(dt) {
@@ -730,7 +732,7 @@ function handTick(dt) {
   const pose = s.heart ? 'heart' : s.present ? s.pose : 'none';
   if (pose !== lastPose) {
     lastPose = pose;
-    $('camLabel').textContent = POSE_LABEL[pose] || POSE_LABEL.mid;
+    $('camLabel').textContent = poseLabel(pose);
     if (pose === 'open' && shape !== 'scatter') setShape('scatter');
     else if (pose === 'fist' && shape !== 'tree') setShape('tree');
     else if (pose === 'pinch' && shape !== 'name') setShape('name');
@@ -750,11 +752,43 @@ function handTick(dt) {
   } else if (pose !== 'point') { fp = null; fingerW *= Math.exp(-dt * 4); }
 }
 
+// ---------- language (中文 / EN) ----------
+function renderChips() {
+  const chips = $('mThemes');
+  chips.innerHTML = THEME_KEYS.map((k) => `<button class="chip${k === themeKey ? ' on' : ''}" data-k="${k}"><i style="background:${THEMES[k].dot}"></i>${T('themes')[k]}</button>`).join('');
+}
+function applyLang() {
+  document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en';
+  document.title = T('title');
+  document.body.classList.toggle('lang-en', LANG === 'en');
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = T(el.dataset.i18n); });
+  $('mTo').placeholder = T('phTo'); $('mMsg').placeholder = T('phMsg'); $('mFrom').placeholder = T('phFrom');
+  $('musicBtn').setAttribute('aria-label', T('music'));
+  $('gateText').textContent = FROM ? T('gateFrom')(FROM) : T('gateSomeone');
+  document.querySelectorAll('#langSw button').forEach((b) => b.classList.toggle('on', b.dataset.lang === LANG));
+  if (makerOpen) renderChips();
+  updateBar();
+  if (hintKey) $('hint').textContent = T(hintKey);
+  if (hands?.ready) $('camLabel').textContent = poseLabel(lastPose);
+  if (letterOn && !MSG) {   // the default wish follows the language; a message someone wrote stays as they wrote it
+    letterText = T('defaultMsg') + (FROM ? `\n—— ${FROM}` : '');
+    letterChars = Math.min(letterChars, letterText.length);
+    $('letter').textContent = letterText.slice(0, Math.floor(letterChars));
+  }
+}
+$('langSw').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const l = e.target.closest('button')?.dataset.lang;
+  if (!l || l === LANG) return;
+  LANG = l; saveLang(l); applyLang(); track('xmas/lang-' + l, true);
+});
+$('langSw').addEventListener('pointerdown', (e) => e.stopPropagation());
+
 // ---------- maker ----------
 let makerOpen = false;
 function buildLink() {
   const t = clip($('mTo').value, 40);
-  if (!t) { toast('先写上 TA 的名字～'); $('mTo').focus(); return null; }
+  if (!t) { toast(T('needName')); $('mTo').focus(); return null; }
   const g = { t, c: themeKey };
   const m = clip($('mMsg').value, 300), f = clip($('mFrom').value, 30);
   if (m) g.m = m; if (f) g.f = f;
@@ -764,7 +798,7 @@ function openMaker() {
   makerOpen = true;
   $('maker').classList.remove('hidden');
   const chips = $('mThemes');
-  chips.innerHTML = THEME_KEYS.map((k) => `<button class="chip" data-k="${k}"><i style="background:${THEMES[k].dot}"></i>${THEMES[k].name}</button>`).join('');
+  renderChips();
   chips.addEventListener('click', (e) => { const k = e.target.closest('.chip')?.dataset.k; if (k) applyTheme(k); });
   applyTheme(themeKey);
   $('mPreview').onclick = () => { const l = buildLink(); if (l) { track('xmas/preview', true); location.href = l + '&pv=1'; } };
@@ -775,7 +809,7 @@ function openMaker() {
   $('mCopy').onclick = async () => {
     const l = $('mLink').value;
     try { await navigator.clipboard.writeText(l); } catch { $('mLink').select(); document.execCommand('copy'); }
-    toast('已复制！去微信粘贴发给 TA 吧 🎄'); track('xmas/copied', true);
+    toast(T('copied')); track('xmas/copied', true);
   };
   // came back from the preview with "就这样，生成链接": refill the form and make the link right away
   if (params.get('mk')) {
@@ -819,7 +853,7 @@ function begin() {
   if (TO || AUTO) at(12, startLetter);
   if (!makerOpen) {
     at(13.5, () => { $('bar').classList.remove('hidden'); updateBar(); if (!AUTO && (HAND || !isMobile)) $('handCta').classList.remove('hidden');
-      hint(isMobile ? '点一下屏幕让树散开，再点一下聚回来' : '点一下让树散开 · 拖动可以转 · 试试 ✋ 手势'); });
+      hint(isMobile ? 'hintTapM' : 'hintTap'); });
     at(26, () => $('hint').style.opacity = '0.35');
   }
   if (AUTO) {
@@ -836,6 +870,7 @@ function begin() {
   }
 }
 
+applyLang();
 setDust();
 pos.set(tgt);
 applyTheme(themeKey, true);
@@ -843,7 +878,6 @@ fit();
 renderCode();
 if (AUTO) begin();
 else if (gift && TO) {
-  $('gateText').textContent = FROM ? `${FROM} 给你种了一棵圣诞树` : '有人给你种了一棵圣诞树';
   $('gate').classList.remove('hidden');
   $('gateBtn').onclick = begin;
 } else {
